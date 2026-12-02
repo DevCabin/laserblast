@@ -11,7 +11,7 @@ const url=(process.env.GAME_URL||'http://127.0.0.1:8901')+'/?test=1';
     const p=await browser.newPage(options);
     p.on('pageerror',e=>errors.push(e.message));
     const res=await p.goto(url);assert.ok(res.ok());
-    await p.getByRole('button',{name:'Launch sortie'}).click();
+    await p.getByRole('button',{name:'Start Mission'}).click();
     await p.waitForFunction(()=>window.__test.read().phase==='playing');
     return p;
   }

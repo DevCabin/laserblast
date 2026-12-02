@@ -40,7 +40,7 @@ test('a fighter approaches from ahead, then shoots from the aft view',()=>{
   run(g,3.1);assert.equal(g.enemy.pass,true);assert.ok(g.enemy.z<0);
   run(g,2);assert.ok(g.hull<100);
 });
-test('sortie ends on loss, freezes, and a clean restart can win at 90 seconds',()=>{
+test('mission ends on loss, freezes, and a clean restart can win at 90 seconds',()=>{
   const g=create();g.hull=1;
   run(g,3.4);assert.equal(g.phase,'lost');
   const end=g.t;run(g,2);assert.equal(g.t,end);

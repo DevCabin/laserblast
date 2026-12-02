@@ -1,6 +1,6 @@
 # LASERBLAST
 
-A first-person pixel-arcade shooter in a fighter cockpit. Clear a 90-second asteroid field, split big rocks into smaller hazards, and watch the aft camera when an enemy swings around behind you. Your score and best run appear after the sortie. Orange hunters can pursue from behind, mint-green scouts dart across the forward view, and violet raiders are slower but can take more hits.
+A first-person pixel-arcade shooter in a fighter cockpit. Clear a 90-second asteroid field, split big rocks into smaller hazards, and watch the aft camera when an enemy swings around behind you. Your score and best run appear after the mission. Orange hunters can pursue from behind, mint-green scouts dart across the forward view, and violet raiders are slower but can take more hits.
 
 | Action | Phone (landscape recommended) | Keyboard |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ Uses plain HTML, CSS, JavaScript and Canvas. Open `index.html` directly, or serv
 
 1. In Vercel, choose **Add New → Project**, then import [DevCabin/laserblast](https://github.com/DevCabin/laserblast).
 2. Use the repository root as the **Root Directory** and **Other** as the framework preset. Leave build settings to the checked-in `vercel.json`: it skips dependency installation, runs `node scripts/build.cjs`, and deploys `dist`.
-3. No environment variables, storage, database, or Vercel Functions are needed. Click **Deploy**, open the deployment URL, and start a sortie. Test Launch, steering, Fire, Boost, and Brake in desktop and phone browsers.
+3. No environment variables, storage, database, or Vercel Functions are needed. Click **Deploy**, open the deployment URL, and start a mission. Test Start Mission, steering, Fire, Boost, and Brake in desktop and phone browsers.
 
 To check the exact static output locally, run `node scripts/build.cjs`, then `python -m http.server 8901 --directory dist` and open http://localhost:8901. `dist/` is generated and stays out of Git. See [Vercel builds](https://vercel.com/docs/builds) and the [developer walkthrough](DEVELOPERS.md#how-vercel-serves-the-game).
 

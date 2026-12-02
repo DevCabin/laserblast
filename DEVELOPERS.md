@@ -17,7 +17,7 @@ Visit `http://localhost:8901`. On Windows, `py -m http.server 8901` also works i
 | When you do this… | Read this file/function | What to watch for |
 | --- | --- | --- |
 | Open the page | `index.html`, `style.css` | The canvas draws the world, but Launch, Fire, Boost, Brake, Pause and Sound are HTML buttons. The scripts load in dependency order. |
-| Press Launch | `src/main.js`: `start()`, `playing()` | Reset the game state and held input, close the overlay, and unlock audio on the user gesture. |
+| Press Start Mission | `src/main.js`: `start()`, `playing()` | Reset the game state and held input, close the overlay, and unlock audio on the user gesture. |
 | Drag to fly and hold Fire | `src/main.js`: `stickMove()`, `frame()` | The left pointer owns the stick; the fire button tracks its own pointer IDs. Cancellation, capture loss and pause clear controls so a thumb cannot get stuck. Keyboard and touch both become the same `{x, y, fire, brake, boost}` input. |
 | Shoot a rock | `src/sim.js`: `step()`, `fire()` | The simulation checks the forward ray against objects in world coordinates. The nearest eligible object takes the hit. Big rocks split into two smaller collidable rocks. |
 | Watch the fighter pass | `src/sim.js`: `moveFighter()`; `src/render.js`: `aft()` | At negative depth the fighter has passed you. The aft display reads the same entity, not a second simulated enemy. Brake slows the player so an active pursuer overshoots into the forward view. It then flies away from the center, giving you a short shooting window. |
