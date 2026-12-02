@@ -45,10 +45,18 @@ In `step()`, the spawn timer starts with a grace period, and new spawn gaps get 
 
 The speed buttons sit next to each other on the right, separate from Fire. Both use the same `bindHold()` adapter as Fire, with separate pointer sets. The keyboard equivalents are **E** and **Shift**. `step()` eases current speed toward the requested throttle; brake wins when both are held. Boost stretches star trails and speeds up depth change. Brake still triggers the overshoot; boost instead widens the gap to a pursuer. Neither changes the 90-second clock.
 
+## How Vercel serves the game
+
+1. Git holds the readable source and tests. `vercel.json` tells Vercel to skip package installation and run the Node staging script.
+2. `scripts/build.cjs` rebuilds the generated `dist/` folder and copies only the five files the browser needs. It doesn't transform or bundle the game. The same relative script URLs work from disk, from a preview, and from a production URL.
+3. The host serves `dist/index.html` at the root. When that page loads, the browser requests the stylesheet and then the three scripts. There is no backend or deployment secret. If a script or image is added later, update the public file list and its matching test.
+
+Try this diagnostic: run `node scripts/build.cjs`, then `python -m http.server 8901 --directory dist`. Open the Network tab and reload http://localhost:8901. All five requests should return successfully. A blank page or 404 after a deployment usually points to the wrong project root, an output override, or a mismatched asset path. The Node tests check the declared output and keep the docs and tests out of the published directory.
+
 ## Checks
 
 Run `node --test tests/*.test.cjs` (Node 18+). The browser entry point also exposes `window.__test` only when the URL includes `?test=1`; use `read()` for a small state snapshot. If adjusting input, verify both desktop and landscape touch in a browser, then on a physical phone before calling it device-tested.
-Optional actual-browser smoke: with Playwright and Chromium installed separately and the game server running, run `node tests/browser-smoke.cjs`. Set `CHROMIUM_PATH` if using a system Chromium or `GAME_URL` if testing a different origin.
+Optional actual-browser smoke: with Playwright (or Playwright Core with a separately supplied Chromium) and the built `dist/` server running, run `node tests/browser-smoke.cjs`. Set `CHROMIUM_PATH` if using a system Chromium or `GAME_URL` if testing a different origin.
 
 ## V1 boundaries
 

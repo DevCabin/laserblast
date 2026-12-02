@@ -1,6 +1,8 @@
 /* Optional Chromium smoke test. Supply Playwright with NODE_PATH if installed externally. */
 const assert=require('node:assert/strict');
-const {chromium}=require('playwright');
+let chromium;
+try { ({chromium}=require('playwright')); }
+catch (error) { if(error.code!=='MODULE_NOT_FOUND')throw error; ({chromium}=require('playwright-core')); }
 const url=(process.env.GAME_URL||'http://127.0.0.1:8901')+'/?test=1';
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
@@ -24,6 +26,13 @@ const url=(process.env.GAME_URL||'http://127.0.0.1:8901')+'/?test=1';
     assert.equal(await desktop.evaluate(()=>window.__test.read().t),t);
     await desktop.keyboard.press('Escape');
     await desktop.waitForFunction(t=>window.__test.read().t>t,t);
+    await desktop.keyboard.down('e');
+    await desktop.waitForFunction(()=>window.__test.read().speed>79);
+    await desktop.keyboard.down('Shift');
+    await desktop.waitForFunction(()=>window.__test.read().speed<46);
+    await desktop.keyboard.up('Shift');
+    await desktop.keyboard.up('e');
+    await desktop.waitForFunction(()=>Math.abs(window.__test.read().speed-62)<2);
     await desktop.close();
     const phone=await open({viewport:{width:667,height:375},isMobile:true,hasTouch:true,deviceScaleFactor:2});
     const cdp=await phone.context().newCDPSession(phone);
@@ -42,10 +51,21 @@ const url=(process.env.GAME_URL||'http://127.0.0.1:8901')+'/?test=1';
     const released=await phone.evaluate(()=>window.__test.read());
     await phone.waitForTimeout(120);
     assert.equal((await phone.evaluate(()=>window.__test.read())).x,released.x);
+    const speedPoint=async(name,id)=>{
+      const b=await phone.getByRole('button',{name,exact:true}).boundingBox();
+      return {id,x:b.x+b.width/2,y:b.y+b.height/2};
+    };
+    const boost=await speedPoint('BOOST',3),brake=await speedPoint('BRAKE',4);
+    await send('touchStart',[boost]);
+    await phone.waitForFunction(()=>{const s=window.__test.read();return s.boost&&s.speed>79;});
+    await send('touchStart',[boost,brake]);
+    await phone.waitForFunction(()=>{const s=window.__test.read();return s.brake&&s.speed<46;});
+    await send('touchCancel',[]);
+    await phone.waitForFunction(()=>{const s=window.__test.read();return !s.boost&&!s.brake&&Math.abs(s.speed-62)<2;});
     await phone.getByRole('button',{name:'Pause',exact:true}).tap();
     await phone.getByRole('button',{name:'Resume flight'}).tap();
     await phone.waitForFunction(()=>window.__test.read().phase==='playing'&&!window.__test.read().fire);
     assert.deepEqual(errors,[]);
-    console.log('Desktop launch, hit, pause/resume; landscape touch hold-fire, strafe, and cancel: pass');
+    console.log('Desktop and landscape touch: launch, fire, strafe, pause/resume, boost, brake override, and release: pass');
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
