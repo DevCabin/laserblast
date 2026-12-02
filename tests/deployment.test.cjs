@@ -29,7 +29,7 @@ test('the deploy output contains the game, its relative asset paths, and nothing
   const html = await fs.readFile(path.join(out, 'index.html'), 'utf8');
   const refs = [...html.matchAll(/(?:href|src)="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(refs.sort(), PUBLIC_FILES.filter(f => f !== 'index.html').sort());
-  assert.deepEqual((await fs.readdir(out)).sort(), ['index.html', 'src', 'style.css']);
+  assert.deepEqual((await fs.readdir(out)).sort(), ['favicon.svg', 'index.html', 'src', 'style.css']);
   assert.deepEqual((await fs.readdir(path.join(out, 'src'))).sort(), ['main.js', 'render.js', 'sim.js']);
   for (const file of PUBLIC_FILES) {
     assert.deepEqual(await fs.readFile(path.join(out, file)), await fs.readFile(path.join(root, file)));

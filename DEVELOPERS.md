@@ -54,10 +54,10 @@ The renderer reads the same ship type to choose its palette and silhouette. A sc
 ## How Vercel serves the game
 
 1. Git holds the readable source and tests. `vercel.json` tells Vercel to skip package installation and run the Node staging script.
-2. `scripts/build.cjs` rebuilds the generated `dist/` folder and copies only the five files the browser needs. It doesn't transform or bundle the game. The same relative script URLs work from disk, from a preview, and from a production URL.
-3. The host serves `dist/index.html` at the root. When that page loads, the browser requests the stylesheet and then the three scripts. There is no backend or deployment secret. If a script or image is added later, update the public file list and its matching test.
+2. `scripts/build.cjs` rebuilds the generated `dist/` folder and copies only the six files the browser needs, including the SVG tab icon. It doesn't transform or bundle the game. The same relative script URLs work from disk, from a preview, and from a production URL.
+3. The host serves `dist/index.html` at the root. When that page loads, the browser requests the stylesheet, tab icon, and three scripts. There is no backend or deployment secret. If a script or image is added later, update the public file list and its matching test.
 
-Try this diagnostic: run `node scripts/build.cjs`, then `python -m http.server 8901 --directory dist`. Open the Network tab and reload http://localhost:8901. All five requests should return successfully. A blank page or 404 after a deployment usually points to the wrong project root, an output override, or a mismatched asset path. The Node tests check the declared output and keep the docs and tests out of the published directory.
+Try this diagnostic: run `node scripts/build.cjs`, then `python -m http.server 8901 --directory dist`. Open the Network tab and reload http://localhost:8901. The page and all referenced assets should return successfully. A blank page or 404 after a deployment usually points to the wrong project root, an output override, or a mismatched asset path. The Node tests check the declared output and keep the docs and tests out of the published directory.
 
 ## Checks
 
