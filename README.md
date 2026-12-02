@@ -1,6 +1,6 @@
 # LASERBLAST
 
-A first-person pixel-arcade shooter in a fighter cockpit. Clear a 90-second asteroid field, split big rocks into smaller hazards, and watch the aft camera when an enemy swings around behind you. Your score and best run appear after the mission. Orange hunters can pursue from behind, mint-green scouts dart across the forward view, and violet raiders are slower but can take more hits.
+A first-person pixel-arcade shooter in a fighter cockpit. Clear a 90-second asteroid field, split big rocks into smaller hazards, and watch the aft camera when an enemy swings around behind you. Your score and best run appear after the mission. Every alien that passes you gives chase and shows up in the aft camera. Mint-green scouts dart in fast, orange hunters are the standard threat, and violet raiders are slower and tougher. Red heavies arrive at 48 and 72 seconds, take six hits, and score 800 points.
 
 | Action | Phone (landscape recommended) | Keyboard |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ A first-person pixel-arcade shooter in a fighter cockpit. Clear a 90-second aste
 | Pause or resume | Pause button, then Resume flight | P or Esc |
 | Sound | Sound button | Tab to Sound, then Enter |
 
-Boost makes you close on asteroids faster and puts some distance on a pursuing fighter. It does not replace the brake-check. When the aft warning appears, hold **BRAKE** until the fighter overshoots, then **FIRE** when it appears ahead. You can also strafe to dodge its shots. The field starts sparse and gets denser. Rocks and fragments that pass through the center of the canopy damage the hull; those that slip by the edges don’t.
+Boost makes you close on asteroids faster and puts some distance on a pursuing fighter. It does not replace the brake-check. When the aft warning appears, hold **BRAKE** until the pursuers overshoot, then **FIRE** when it appears ahead. You can also strafe to dodge its shots. The field starts sparse and gets denser. Rocks and fragments that pass through the center of the canopy damage the hull; those that slip by the edges don’t.
 
 ## Play locally
 

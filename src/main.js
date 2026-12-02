@@ -124,6 +124,6 @@
   requestAnimationFrame(frame);
   if(new URLSearchParams(location.search).has('test'))window.__test={start,pause:pauseGame,read:()=>({
     phase,x:state.x,y:state.y,t:state.t,score:state.score,hull:state.hull,
-    rockCount:state.entities.filter(o=>o.kind==='rock').length,aft:!!state.enemy?.pass,overshot:!!state.enemy?.overshot,speed:state.speed,fire:fire.dataset.held==='true',brake:brake.dataset.held==='true',boost:boost.dataset.held==='true',boosting:state.boosting
+    rockCount:state.entities.filter(o=>o.kind==='rock').length,aft:state.entities.some(globalThis.LaserSim.isPursuing),overshot:state.entities.some(e=>e.overshot),aftModels:state.entities.filter(globalThis.LaserSim.isPursuing).map(e=>e.model),speed:state.speed,fire:fire.dataset.held==='true',brake:brake.dataset.held==='true',boost:boost.dataset.held==='true',boosting:state.boosting
   })};
 })();

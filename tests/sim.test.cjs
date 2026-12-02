@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {LaserSim:{CFG,create,rock,step}}=require('../src/sim.js');
+const {LaserSim:{CFG,SHIPS,WINGS,create,rock,step,isPursuing}}=require('../src/sim.js');
 function run(g,seconds,input={}){for(let i=0;i<Math.round(seconds/CFG.step);i++)step(g,input);}
 test('replays are deterministic, including generated rock shapes',()=>{
   const a=create(123),b=create(123);
@@ -44,7 +44,7 @@ test('mission ends on loss, freezes, and a clean restart can win at 90 seconds',
   const g=create();g.hull=1;
   run(g,3.4);assert.equal(g.phase,'lost');
   const end=g.t;run(g,2);assert.equal(g.t,end);
-  const h=create();h.entities=[];h.timer=Infinity;h.nextEnemy=Infinity;
+  const h=create();h.entities=[];h.timer=Infinity;h.nextEnemy=Infinity;h.wingIndex=WINGS.length;
   run(h,90);assert.equal(h.phase,'won');assert.equal(h.t,90);
 });
 test('an ordinary hold-fire run with varied steering can complete all 90 seconds',()=>{
@@ -97,7 +97,7 @@ test('boost speeds up forward travel, brake wins simultaneous input, and cruise 
   run(g,2);
   assert.ok(Math.abs(g.speed-CFG.speed)<.1);
 });
-test('the additional ships arrive after the opening and never replace the aft hunter',()=>{
+test('the first scout and hunter can pursue at the same time without replacing each other',()=>{
   const g=create();g.timer=Infinity;g.entities=[];
   run(g,15);assert.equal(g.entities.length,0);
   run(g,1.4);const hunter=g.enemy;
@@ -105,10 +105,8 @@ test('the additional ships arrive after the opening and never replace the aft hu
   run(g,7.8);
   const scout=g.entities.find(e=>e.model==='scout');
   assert.ok(scout);assert.equal(scout.hp,1);assert.equal(g.enemy,hunter);
-  run(g,10);
-  const raider=g.entities.find(e=>e.model==='raider');
-  assert.ok(raider);assert.equal(raider.hp,4);
-  assert.ok(!scout.pass && !raider.pass);
+  run(g,2.65);
+  assert.ok(isPursuing(scout) && isPursuing(hunter));
 });
 test('a scout is worth 150 and the armored raider takes four hits for 500',()=>{
   const g=create();g.timer=Infinity;g.entities=[];g.nextEnemy=Infinity;
@@ -121,5 +119,33 @@ test('a scout is worth 150 and the armored raider takes four hits for 500',()=>{
     Object.assign(raider,{x:0,y:0,z:100});g.gun=0;step(g,{fire:true});
     assert.equal(raider.hp,4-i);
     assert.equal(g.score,i<4?150:650);
+  }
+});
+
+test('every ship type transitions to aft pursuit and can be brake-checked',()=>{
+  for(const [at,model] of [[CFG.enemyAt,'hunter'],[24,'scout'],[34,'raider'],[48,'heavy']]){
+    const g=create();g.timer=Infinity;g.entities=[];g.t=at-CFG.step/2;
+    if(model==='hunter')g.wingIndex=WINGS.length;
+    else {g.nextEnemy=Infinity;g.wingIndex=WINGS.findIndex(w=>w[1]===model);}
+    step(g,{});
+    const ship=g.entities.find(e=>e.model===model);
+    assert.ok(ship && ship.z>0);
+    for(let i=0;i<270&&!isPursuing(ship);i++)step(g,{});
+    assert.ok(isPursuing(ship));assert.ok(ship.z<0);
+    run(g,1.8,{brake:true});
+    assert.ok(ship.overshot,model);assert.ok(!isPursuing(ship));
+  }
+});
+test('red heavies are intermittent after halfway and take six hits for 800 points',()=>{
+  const heavyTimes=WINGS.filter(w=>w[1]==='heavy').map(w=>w[0]);
+  assert.deepEqual(heavyTimes,[48,72]);
+  assert.ok(heavyTimes.every(t=>t>CFG.duration/2));
+  assert.ok(Object.entries(SHIPS).every(([model,s])=>model==='heavy'||s.hp<SHIPS.heavy.hp));
+  const g=create();g.timer=Infinity;g.entities=[];g.nextEnemy=Infinity;
+  g.t=48-CFG.step/2;g.wingIndex=WINGS.findIndex(w=>w[1]==='heavy');step(g,{});
+  const heavy=g.entities.find(e=>e.model==='heavy');
+  for(let i=1;i<=6;i++){
+    Object.assign(heavy,{x:0,y:0,z:100});g.gun=0;step(g,{fire:true});
+    assert.equal(heavy.hp,6-i);assert.equal(g.score,i===6?800:0);
   }
 });

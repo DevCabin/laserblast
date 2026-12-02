@@ -63,11 +63,12 @@
     const liveries={
       hunter:{base:'#422536',rim:'#fab287',drive:'#fc665c',wings:[[-1,.3],[-.38,-.14],[0,-.68],[.38,-.14],[1,.3],[.76,.52],[0,.34],[-.76,.52]]},
       scout:{base:'#154448',rim:'#78ffda',drive:'#36edb3',wings:[[-1,.12],[-.53,-.41],[-.21,-.12],[0,-.89],[.21,-.12],[.53,-.41],[1,.12],[.34,.51],[0,.34],[-.34,.51]]},
-      raider:{base:'#442650',rim:'#e3adff',drive:'#d46fff',wings:[[-1,-.34],[-.55,-.57],[-.23,-.36],[0,-.64],[.23,-.36],[.55,-.57],[1,-.34],[1,.59],[.46,.73],[0,.48],[-.46,.73],[-1,.59]]}
+      raider:{base:'#442650',rim:'#e3adff',drive:'#d46fff',wings:[[-1,-.34],[-.55,-.57],[-.23,-.36],[0,-.64],[.23,-.36],[.55,-.57],[1,-.34],[1,.59],[.46,.73],[0,.48],[-.46,.73],[-1,.59]]},
+      heavy:{base:'#481427',rim:'#ff506b',drive:'#ffbc68',wings:[[-1,-.12],[-.87,-.58],[-.43,-.56],[-.22,-.84],[.22,-.84],[.43,-.56],[.87,-.58],[1,-.12],[.80,.68],[.4,.59],[0,.82],[-.4,.59],[-.80,.68]]}
     };
     function fighter(r,model,back=false,glow=false){
       const look=liveries[model]||liveries.hunter;
-      const tint=glow?'#ffffff':back?'#ff966d':look.rim;
+      const tint=glow?'#ffffff':back&&model==='hunter'?'#ff966d':look.rim;
       poly(look.wings.map(([x,y])=>[x*r,y*r]),look.base,tint);
       poly([[0,-r*.55],[r*.24,r*.06],[0,r*.44],[-r*.24,r*.06]],tint);
       g.fillStyle=look.drive;g.fillRect(-r*.51,r*.31,r*.17,r*.2);g.fillRect(r*.34,r*.31,r*.17,r*.2);
@@ -100,11 +101,12 @@
       for(let i=0;i<31;i++){
         g.fillStyle=i%5?'#385563':'#84b9bf';g.fillRect(a.x+(i*83)%a.w,a.y+(i*37+state.travel*.025)%a.h,1,1);
       }
-      const e=state.enemy;
-      if(e && e.z<0){
-        const x=a.x+a.w*.5+clamp((state.x-e.x)*1.2,-a.w*.41,a.w*.41);
+      const contacts=state.entities.filter(e=>e.kind==='fighter'&&e.z<0).sort((l,r)=>l.z-r.z);
+      for(const e of contacts){
+        const x=a.x+a.w*.5+clamp((state.x-e.x)*1.18,-a.w*.41,a.w*.41);
         const y=a.y+a.h*.52+clamp((e.y-state.y)*.7,-a.h*.31,a.h*.31);
-        g.translate(x,y);fighter(clamp(240/-e.z,3,15),e.model,true,e.glow>0);
+        const size=clamp(240/-e.z*(e.r/8),3,Math.min(14,a.h*.36));
+        g.save();g.translate(x,y);fighter(size,e.model,true,e.glow>0);g.restore();
       }
       g.restore();
       return a;
@@ -144,9 +146,9 @@
       ctx.globalAlpha=1;
       const font=clamp(cssH*.044,11,21);
       ctx.font='700 '+font+'px monospace';ctx.textAlign='center';
-      const tail=state.enemy?.pass;
-      ctx.fillStyle=tail?'#ff9b80':'#a1eae7';
-      ctx.fillText(state.prompt>0?'OVERSHOT · FIRE':tail?'AFT · HOLD BRAKE':'AFT CAM',cssW*.5,(a.y+a.h)*cssH/h+font+3);
+      const tails=state.entities.filter(globalThis.LaserSim.isPursuing).length;
+      ctx.fillStyle=tails?'#ff9b80':'#a1eae7';
+      ctx.fillText(state.prompt>0?'OVERSHOT · FIRE':tails?(tails>1?'AFT ×'+tails+' · BRAKE':'AFT · HOLD BRAKE'):'AFT CAM',cssW*.5,(a.y+a.h)*cssH/h+font+3);
       ctx.textAlign='left';
       ctx.fillStyle=state.boosting?'#f3d191':'#a1eae7';
       ctx.fillText((state.braking?'BRAKE':state.boosting?'BOOST':'SPD')+' '+Math.round(state.speed),cssW*.045,font+8);

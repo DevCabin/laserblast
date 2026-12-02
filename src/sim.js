@@ -3,13 +3,15 @@
   'use strict';
   const CFG = Object.freeze({ duration:90, step:1/60, speed:62, strafe:39, boundX:59, boundY:32, range:330, cooldown:.14, hull:100, enemyAt:16, brakeSpeed:20, boostSpeed:108, canopyZ:12, canopyX:9, canopyY:6 });
   const SHIPS=Object.freeze({
-    hunter:Object.freeze({r:8,hp:3,points:350}),
-    scout:Object.freeze({r:6,hp:1,points:150,closing:48,hit:5}),
-    raider:Object.freeze({r:10,hp:4,points:500,closing:14,hit:10})
+    hunter:Object.freeze({r:8,hp:3,points:350,closing:29,chase:8,firstShot:1.5,interval:1.45,hit:9}),
+    scout:Object.freeze({r:6,hp:1,points:150,closing:48,chase:5.1,firstShot:1.65,interval:2.4,hit:4}),
+    raider:Object.freeze({r:10,hp:4,points:500,closing:14,chase:6.2,firstShot:1.7,interval:2.25,hit:7}),
+    heavy:Object.freeze({r:13,hp:6,points:800,closing:18,chase:7,firstShot:1.85,interval:2.35,hit:11})
   });
-  // Each wing ship gets its own short encounter. Only hunters enter the aft chase.
+  // Extra contacts arrive at scheduled times; the heavies are reserved for the second half.
   const WINGS=Object.freeze([
-    [24,'scout',-1],[34,'raider',1],[51,'scout',1],[61,'raider',-1],[82,'scout',-1]
+    [24,'scout',-1],[34,'raider',1],[48,'heavy',-1],[54,'scout',1],
+    [62,'raider',-1],[72,'heavy',1],[82,'scout',-1]
   ]);
   const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
   function random(g) {
@@ -35,7 +37,7 @@
   function fighter(g,model='hunter',side=1) {
     const spec=SHIPS[model];
     const e={kind:'fighter',model,side,x:clamp(g.x+20*side,-66,66),y:g.y+7,z:230,
-      r:spec.r,hp:spec.hp,points:spec.points,age:0,fire:0,pass:false};
+      r:spec.r,hp:spec.hp,points:spec.points,age:0,fire:0,pass:false,retreat:false};
     e.px=e.x;e.py=e.y;e.pz=e.z;
     if(model==='hunter')g.enemy=e;
     g.entities.push(e);
@@ -68,7 +70,9 @@
         y:hit.y+side*hit.r*.25,z:hit.z,vx:side*25,vy:side*13});
     }
   }
+  const isPursuing=e=>e.kind==='fighter' && e.pass && !e.retreat;
   function moveFighter(g,e,dt) {
+    const spec=SHIPS[e.model];
     e.age+=dt;
     if(e.overshot){
       e.z+=dt*35; // It is crossing ahead and pulling away.
@@ -77,13 +81,16 @@
       return;
     }
     if(!e.pass){
-      e.x+=((g.x+Math.sin(e.age*1.6)*24)-e.x)*dt*2;
+      const scout=e.model==='scout',hunter=e.model==='hunter';
+      const nextX=g.x+(hunter?0:e.side*(scout?15:11))+Math.sin(e.age*(scout?4:1.6))*(hunter?24:scout?16:12);
+      e.x+=(nextX-e.x)*dt*(scout?3:2);
       e.y+=((g.y+Math.cos(e.age*2)*12)-e.y)*dt*2;
-      e.z-=(g.speed+29)*dt;
-      if(e.z< -44){ e.pass=true;e.age=0;e.fire=1.5;g.events.push('tail'); }
+      e.z-=(g.speed+spec.closing)*dt;
+      if(e.z< -44){e.pass=true;e.age=0;e.fire=spec.firstShot;g.events.push('tail');}
       return;
     }
-    const pullAway=e.age>8 && !e.brakeCheck;
+    const pullAway=e.age>spec.chase && !e.brakeCheck;
+    e.retreat=pullAway;
     if(g.braking && !pullAway && !e.brakeCheck)e.brakeCheck=true;
     if(e.brakeCheck){
       // The pursuer cannot shed speed as quickly as the player's fighter.
@@ -97,27 +104,15 @@
       return;
     }
     e.z+=dt*(pullAway?-45:((-23-e.z)*.7-Math.max(0,g.speed-CFG.speed)*1.1));
-    e.x+=(g.x+Math.sin(e.age*2)*11-e.x)*dt*.65;
+    e.x+=(g.x+(e.model==='hunter'?0:e.side*6)+Math.sin(e.age*2)*11-e.x)*dt*.65;
     e.y+=(g.y+Math.cos(e.age*2)*6-e.y)*dt*.65;
     e.fire-=dt;
     if(!pullAway && e.fire<=0){
-      e.fire=1.45;
-      if(Math.hypot(e.x-g.x,e.y-g.y)<17) damage(g,9);
+      e.fire=spec.interval;
+      if(Math.hypot(e.x-g.x,e.y-g.y)<17) damage(g,spec.hit);
       else g.events.push('miss');
     }
     if(e.z< -132)e.dead=true;
-  }
-  function moveWing(g,e,dt) {
-    const spec=SHIPS[e.model];
-    e.age+=dt;
-    const scouting=e.model==='scout', offset=scouting?16:12;
-    const targetX=g.x+e.side*offset+Math.sin(e.age*(scouting?4:1.8))*offset;
-    e.x+=(targetX-e.x)*Math.min(1,dt*(scouting?3:1.55));
-    e.y+=(g.y+Math.cos(e.age*2.65)*8-e.y)*Math.min(1,dt*1.7);
-    e.z-=(g.speed+spec.closing)*dt;
-    // A glancing shot on a near pass, once; wings never become aft threats.
-    if(e.pz>28 && e.z<=28 && Math.hypot(e.x-g.x,e.y-g.y)<e.r+4)damage(g,spec.hit);
-    if(e.z< -12)e.dead=true;
   }
   function step(g,input,dt=CFG.step) {
     g.events.length=0;
@@ -147,10 +142,7 @@
     for(const o of g.entities){
       if(o.dead)continue;
       o.px=o.x;o.py=o.y;o.pz=o.z;o.glow=Math.max(0,(o.glow||0)-dt);
-      if(o.kind==='fighter'){
-        if(o.model==='hunter')moveFighter(g,o,dt);else moveWing(g,o,dt);
-        continue;
-      }
+      if(o.kind==='fighter'){moveFighter(g,o,dt);continue;}
       o.z-=g.speed*dt;o.x+=o.vx*dt;o.y+=o.vy*dt;o.angle+=o.spin*dt;
       if(o.pz>CFG.canopyZ && o.z<=CFG.canopyZ){
         // Interpolate to the exact instant the rock crosses the canopy plane.
@@ -170,5 +162,5 @@
     if(g.hull<=0)g.phase='lost';
     else if(CFG.duration-g.t<1e-7){g.t=CFG.duration;g.phase='won';}
   }
-  root.LaserSim={CFG,SHIPS,WINGS,create,step,rock,clamp};
+  root.LaserSim={CFG,SHIPS,WINGS,create,step,rock,clamp,isPursuing};
 })(typeof module==='object'?module.exports:globalThis);

@@ -45,11 +45,13 @@ In `step()`, the spawn timer starts with a grace period, and new spawn gaps get 
 
 The speed buttons sit next to each other on the right, separate from Fire. Both use the same `bindHold()` adapter as Fire, with separate pointer sets. The keyboard equivalents are **E** and **Shift**. `step()` eases current speed toward the requested throttle; brake wins when both are held. Boost stretches star trails and speeds up depth change. Brake still triggers the overshoot; boost instead widens the gap to a pursuer. Neither changes the 90-second clock.
 
-### Three alien ship types
+### Four alien ship types and a shared chase
 
-Follow **`SHIPS` → `fighter()` → `step()`** in `src/sim.js`. A ship instance carries its type, health and point value. Orange hunters still use the original chase and brake-check behavior; only they own `state.enemy` and show up as aft threats. The mint scout and violet raider enter as additional encounters at the times in `WINGS`. They take different paths across the windshield and can damage the player on a close pass without entering the aft chase.
+Follow **`SHIPS` → `fighter()` → `moveFighter()`** in `src/sim.js`. Each ship carries its type, health, point value, and its own movement and pursuit state. The orange hunter's spawn timer is separate from `WINGS`, the schedule that places the mint scout, violet raider, and late red heavy. Once any ship crosses behind the cockpit it transitions into pursuit; tapping the brake too briefly may not give it time to overshoot. One brake hold can affect multiple pursuers, without erasing their separate states.
 
-The renderer reads the same ship type to choose its palette and silhouette. A scout takes one hit and scores 150; a raider takes four and scores 500. Try adjusting the raider's health in `SHIPS`, then update the scoring test before touching the drawing code.
+In `src/render.js`, the forward and aft cameras both draw the same entities with their original color and silhouette. The aft display draws distant contacts first so nearby ones sit on top. The brake warning counts active pursuers, not ships that have already broken off and are flying away.
+
+Scouts take one hit (150 points), hunters three (350), raiders four (500), and heavies six (800). The heavies appear at 48 and 72 seconds, after the midpoint of a 90-second mission. Try changing just the heavy's health in `SHIPS`, then update the matching test and play past 45 seconds. Neither the ship schedule nor its drawing code needs to change.
 
 ## How Vercel serves the game
 
@@ -66,4 +68,4 @@ Optional actual-browser smoke: with Playwright (or Playwright Core with a separa
 
 ## V1 boundaries
 
-Forward flight with bounded strafe, not free-look or six-axis flight. Three ship types, no campaign, no upgrades, no network state. Next tuning priority: the feel of rock speed, laser feedback and the readability of the aft warning on a small screen.
+Forward flight with bounded strafe, not free-look or six-axis flight. Four ship types, no campaign, no upgrades, no network state. Next tuning priority: the feel of rock speed, laser feedback and the readability of the aft warning on a small screen.
