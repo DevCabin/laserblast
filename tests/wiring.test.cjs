@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
-test('the HTML script order boots and routes two independent pointers',()=>{
+test('the HTML script order boots and routes independent steering, fire and throttle pointers',()=>{
   const home=path.join(__dirname,'..');
   const html=fs.readFileSync(path.join(home,'index.html'),'utf8');
   function target(){
@@ -40,9 +40,14 @@ test('the HTML script order boots and routes two independent pointers',()=>{
   const {x,y}=env.__test.read();assert.ok(x>0&&y<0);
   nodes.fire.dispatch('pointerup',input(21,550,250));
   tick(8);assert.equal(env.__test.read().fire,false);assert.ok(env.__test.read().x>x);
+  nodes.boost.dispatch('pointerdown',input(23,420,270));tick(26);
+  assert.equal(env.__test.read().boost,true);assert.ok(env.__test.read().speed>75);
   nodes.brake.dispatch('pointerdown',input(22,480,270));tick(12);
-  assert.equal(env.__test.read().brake,true);assert.ok(env.__test.read().speed<50);
+  assert.equal(env.__test.read().brake,true);assert.ok(env.__test.read().speed<50);assert.equal(env.__test.read().boosting,false);
   nodes.brake.dispatch('pointercancel',input(22,480,270));assert.equal(env.__test.read().brake,false);
+  tick(10);assert.equal(env.__test.read().boosting,true);
+  nodes.boost.dispatch('lostpointercapture',input(23,420,270));tick(2);
+  assert.equal(env.__test.read().boost,false);
   nodes.flight.dispatch('lostpointercapture',input(20,160,185));
   const releasesAt=env.__test.read().x;tick(8);assert.equal(env.__test.read().x,releasesAt);
   nodes.pause.dispatch('click');const pausedAt=env.__test.read().t;

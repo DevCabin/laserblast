@@ -1,7 +1,7 @@
 /* Simulation only: no canvas, browser events, wall clock, or audio. */
 ((root) => {
   'use strict';
-  const CFG = Object.freeze({ duration:90, step:1/60, speed:62, strafe:39, boundX:59, boundY:32, range:330, cooldown:.14, hull:100, enemyAt:16, brakeSpeed:20, canopyZ:12, canopyX:9, canopyY:6 });
+  const CFG = Object.freeze({ duration:90, step:1/60, speed:62, strafe:39, boundX:59, boundY:32, range:330, cooldown:.14, hull:100, enemyAt:16, brakeSpeed:20, boostSpeed:108, canopyZ:12, canopyX:9, canopyY:6 });
   const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
   function random(g) {
     g.seed = (Math.imul(g.seed,1664525)+1013904223) >>> 0;
@@ -9,7 +9,7 @@
   }
   function create(seed=2038) {
     const g={ seed, phase:'playing', t:0, x:0, y:0, px:0, py:0, travel:0, previousTravel:0,
-      timer:5.2, speed:CFG.speed, braking:false, prompt:0, gun:0, flash:0, hurt:0, hull:CFG.hull, score:0, entities:[], effects:[], events:[], enemy:null, nextEnemy:CFG.enemyAt };
+      timer:5.2, speed:CFG.speed, braking:false, boosting:false, prompt:0, gun:0, flash:0, hurt:0, hull:CFG.hull, score:0, entities:[], effects:[], events:[], enemy:null, nextEnemy:CFG.enemyAt };
     rock(g,{x:0,y:0,z:205,r:14,hp:2}); // First target lines up with the reticle.
     return g;
   }
@@ -66,7 +66,7 @@
     if(!e.pass){
       e.x+=((g.x+Math.sin(e.age*1.6)*24)-e.x)*dt*2;
       e.y+=((g.y+Math.cos(e.age*2)*12)-e.y)*dt*2;
-      e.z-=91*dt;
+      e.z-=(g.speed+29)*dt;
       if(e.z< -44){ e.pass=true;e.age=0;e.fire=1.5;g.events.push('tail'); }
       return;
     }
@@ -83,7 +83,7 @@
       }
       return;
     }
-    e.z+=dt*(pullAway?-45:((-23-e.z)*.7));
+    e.z+=dt*(pullAway?-45:((-23-e.z)*.7-Math.max(0,g.speed-CFG.speed)*1.1));
     e.x+=(g.x+Math.sin(e.age*2)*11-e.x)*dt*.65;
     e.y+=(g.y+Math.cos(e.age*2)*6-e.y)*dt*.65;
     e.fire-=dt;
@@ -100,7 +100,8 @@
     g.t=Math.min(CFG.duration,g.t+dt);
     g.px=g.x;g.py=g.y;g.previousTravel=g.travel;
     g.braking=!!input.brake;
-    const throttle=g.braking?CFG.brakeSpeed:CFG.speed;
+    g.boosting=!g.braking&&!!input.boost;
+    const throttle=g.braking?CFG.brakeSpeed:g.boosting?CFG.boostSpeed:CFG.speed;
     g.speed+=(throttle-g.speed)*Math.min(1,dt*(g.braking?10:3.5));
     g.travel+=g.speed*dt;
     g.prompt=Math.max(0,g.prompt-dt);

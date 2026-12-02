@@ -87,3 +87,13 @@ test('braking slows traversal, sends the tail ahead, and makes it shootable',()=
   run(g,.6,{fire:true});
   assert.equal(g.score,350);assert.equal(g.enemy,null);
 });
+test('boost speeds up forward travel, brake wins simultaneous input, and cruise returns on release',()=>{
+  const g=create();
+  run(g,1,{boost:true});
+  assert.ok(g.speed>CFG.speed&&g.travel>CFG.speed);
+  assert.equal(g.boosting,true);
+  run(g,1,{boost:true,brake:true});
+  assert.ok(g.speed<CFG.speed);assert.equal(g.boosting,false);
+  run(g,2);
+  assert.ok(Math.abs(g.speed-CFG.speed)<.1);
+});

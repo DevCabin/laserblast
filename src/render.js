@@ -29,7 +29,7 @@
       const scale=d/z;
       return {x:w*.5+(x-flightX)*scale,y:h*.445+(y-flightY)*scale,scale};
     }
-    function space(travel,time){
+    function space(travel,time,speed){
       g.fillStyle='#050813';g.fillRect(0,0,w,h);
       const glow=g.createRadialGradient(w*.65,h*.38,5,w*.65,h*.38,w*.49);
       glow.addColorStop(0,'#263353');glow.addColorStop(.45,'#101a31');glow.addColorStop(1,'#05081300');
@@ -41,7 +41,7 @@
         g.fillStyle=s.color;g.globalAlpha=clamp(.9-z/1000,.2,1);
         const size=s.size+(z<55?1:0);
         g.fillRect(Math.round(p.x),Math.round(p.y),size,size);
-        if(z<68){const q=project(s.x,s.y,z+4);g.strokeStyle=s.color;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(q.x,q.y);g.stroke();}
+        if(z<68){const q=project(s.x,s.y,z+4+Math.max(0,speed-CFG.speed)*.23);g.strokeStyle=s.color;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(q.x,q.y);g.stroke();}
       }
       g.globalAlpha=1;
       // A distant limb makes lateral travel readable without a fixed horizon.
@@ -129,7 +129,7 @@
     }
     function draw(state,alpha){
       flightX=lerp(state.px,state.x,alpha);flightY=lerp(state.py,state.y,alpha);
-      space(lerp(state.previousTravel,state.travel,alpha),state.t);
+      space(lerp(state.previousTravel,state.travel,alpha),state.t,state.speed);
       world(state,alpha);cockpit(state);const a=aft(state);
       ctx.setTransform(ratio,0,0,ratio,0,0);ctx.imageSmoothingEnabled=false;
       ctx.drawImage(buffer,0,0,cssW,cssH);
@@ -141,6 +141,10 @@
       const tail=state.enemy?.pass;
       ctx.fillStyle=tail?'#ff9b80':'#a1eae7';
       ctx.fillText(state.prompt>0?'OVERSHOT · FIRE':tail?'AFT · HOLD BRAKE':'AFT CAM',cssW*.5,(a.y+a.h)*cssH/h+font+3);
+      ctx.textAlign='left';
+      ctx.fillStyle=state.boosting?'#f3d191':'#a1eae7';
+      ctx.fillText((state.braking?'BRAKE':state.boosting?'BOOST':'SPD')+' '+Math.round(state.speed),cssW*.045,font+8);
+      ctx.textAlign='center';
       ctx.fillStyle='#a1eae7';
       ctx.fillText('HULL '+state.hull+'%  /  '+String(state.score).padStart(4,'0')+' PTS  /  '+Math.ceil(CFG.duration-state.t)+'s',cssW*.5,cssH*.948);
     }

@@ -19,13 +19,16 @@
     <button id="pause" type="button" disabled>Pause</button>
   </div>
   <button id="fire" type="button" aria-label="Fire laser" disabled><span>FIRE</span><small>HOLD</small></button>
-  <button id="brake" type="button" aria-label="Brake" disabled><span>BRAKE</span></button>
+  <div class="throttle" role="group" aria-label="Speed controls">
+    <button id="boost" type="button" disabled>BOOST</button>
+    <button id="brake" type="button" disabled>BRAKE</button>
+  </div>
   <section id="overlay" aria-labelledby="title">
     <div class="briefing">
       <p class="eyebrow">FLIGHT SYSTEMS / SECTOR 01</p>
       <h1 id="title">LASERBLAST</h1>
       <p id="copy">Punch through the asteroid field.<br>Watch your six.</p>
-      <p class="controls">Drag left side to fly · Hold FIRE<br>WASD or arrows · Space to fire · Shift to brake</p>
+      <p class="controls">Drag left side to fly · Hold FIRE<br>WASD or arrows · Space fires · E boosts · Shift brakes</p>
       <button id="action" type="button">Launch sortie</button>
     </div>
   </section>
