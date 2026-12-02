@@ -1,0 +1,47 @@
+# LASERBLAST: Developer Guide
+
+LASERBLAST is a mobile-first cockpit shooter spun out of [Interceptor](https://github.com/DevCabin/interceptor). It keeps the earlier game’s fixed-step loop, pixel buffer plus crisp HUD, synthesized sound, split-thumb controls and separate rear view. The road renderer, lane behavior and car assets do not carry over. The original repo is unchanged.
+
+## Run the game
+
+Open `index.html` in a browser, or open PowerShell or a shell in the repo and run:
+
+```sh
+python -m http.server 8901
+```
+
+Visit `http://localhost:8901`. On Windows, `py -m http.server 8901` also works if Python is registered as `py`. No npm install or build is needed. For a phone on the same network, use the serving computer’s local address. You can also review it on a Vercel preview once the repo is connected.
+
+## Walk the code in play order
+
+| When you do this… | Read this file/function | What to watch for |
+| --- | --- | --- |
+| Open the page | `index.html`, `style.css` | The canvas draws the world, but Launch, Fire, Pause and Sound are HTML buttons. The scripts load in dependency order. |
+| Press Launch | `src/main.js`: `start()`, `playing()` | Reset the game state and held input, close the overlay, and unlock audio on the user gesture. |
+| Drag to fly and hold Fire | `src/main.js`: `stickMove()`, `frame()` | The left pointer owns the stick; the fire button tracks its own pointer IDs. Cancellation, capture loss and pause clear controls so a thumb cannot get stuck. Keyboard and touch both become the same `{x, y, fire}` input. |
+| Shoot a rock | `src/sim.js`: `step()`, `fire()` | The simulation checks the forward ray against objects in world coordinates. The nearest eligible object takes the hit. Big rocks split into two smaller collidable rocks. |
+| Watch the fighter pass | `src/sim.js`: `moveFighter()`; `src/render.js`: `aft()` | At negative depth the fighter has passed you. The aft display reads the same entity, not a second simulated enemy. Move laterally or vertically to evade. |
+| See the result | `src/main.js`: `finish()` | Out of hull loses; 90 seconds surviving wins. Best score and sound preference persist in this browser only. |
+
+### Why the rock grows
+
+The player stays facing forward and strafes in world `x` and `y`. An object’s `z` is its depth relative to the player; positive is in front. The renderer projects a point with `scale = focalLength / z` and multiplies both its offset from the player and its radius by that scale. As depth falls, it looks bigger. Moving the ship right makes the stars and targets slide left. This is a perspective trick on 2D Canvas, not a general-purpose 3D engine.
+
+### Why input and rendering are separate
+
+`frame()` accumulates elapsed time, but the simulation advances only at 60 fixed steps per second. The renderer interpolates previous and current positions for smoother displays. Draw calls read state; hits, points and hull loss happen only in the simulation. Gameplay must not depend on canvas size or refresh rate. The world and cockpit go into a small pixel buffer; readable labels are drawn afterward at display resolution.
+
+### First changes to try
+
+- Set `enemyAt` to 5 in `CFG` in `src/sim.js` and trace the fighter from windshield to aft camera. Revert the change after trying it.
+- Set a large rock’s health or points in the simulation, not the drawing code. Predict which unit test should change before running it.
+- Try left-thumb steering and right-thumb firing together, then lift only your firing thumb. Steering should continue. Rotate or background the tab, and make sure no old press resumes.
+
+## Checks
+
+Run `node --test tests/*.test.cjs` (Node 18+). The browser entry point also exposes `window.__test` only when the URL includes `?test=1`; use `read()` for a small state snapshot. If adjusting input, verify both desktop and landscape touch in a browser, then on a physical phone before calling it device-tested.
+Optional actual-browser smoke: with Playwright and Chromium installed separately and the game server running, run `node tests/browser-smoke.cjs`. Set `CHROMIUM_PATH` if using a system Chromium or `GAME_URL` if testing a different origin.
+
+## V1 boundaries
+
+Forward flight with bounded strafe, not free-look or six-axis flight. One fighter behavior, no campaign, no upgrades, no network state. Next tuning priority: the feel of rock speed, laser feedback and the readability of the aft warning on a small screen.

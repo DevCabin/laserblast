@@ -1,0 +1,110 @@
+/* Simulation only: no canvas, browser events, wall clock, or audio. */
+((root) => {
+  'use strict';
+  const CFG = Object.freeze({ duration:90, step:1/60, speed:62, strafe:39, boundX:59, boundY:32, range:330, cooldown:.14, hull:100, enemyAt:16 });
+  const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
+  function random(g) {
+    g.seed = (Math.imul(g.seed,1664525)+1013904223) >>> 0;
+    return g.seed/4294967296;
+  }
+  function create(seed=2038) {
+    const g={ seed, phase:'playing', t:0, x:0, y:0, px:0, py:0, travel:0, previousTravel:0,
+      timer:1.05, gun:0, flash:0, hurt:0, hull:CFG.hull, score:0, entities:[], effects:[], events:[], enemy:null, nextEnemy:CFG.enemyAt };
+    rock(g,{x:0,y:0,z:205,r:14,hp:2}); // First target lines up with the reticle.
+    return g;
+  }
+  function rock(g, fields={}) {
+    const r=fields.r??(9+random(g)*13);
+    const o={kind:'rock',x:(random(g)-.5)*140,y:(random(g)-.5)*80,z:275+random(g)*75,
+      r,hp:r>12?2:1, vx:(random(g)-.5)*7, vy:(random(g)-.5)*5,
+      angle:random(g)*Math.PI*2, spin:(random(g)-.5)*1.7,
+      shape:Array.from({length:9},()=>.72+random(g)*.28), ...fields};
+    o.px=o.x;o.py=o.y;o.pz=o.z;
+    g.entities.push(o);
+    return o;
+  }
+  function fighter(g) {
+    const e={kind:'fighter',x:g.x+20,y:g.y+7,z:230,r:8,hp:3,age:0,fire:0,pass:false};
+    e.px=e.x;e.py=e.y;e.pz=e.z;
+    g.enemy=e;g.entities.push(e);
+  }
+  function damage(g,n) {
+    g.hull=Math.max(0,g.hull-n);
+    g.hurt=.55;
+    g.events.push('damage');
+  }
+  function burst(g,o) {
+    g.effects.push({x:o.x,y:o.y,z:o.z,age:0,size:o.r,angle:o.angle??0});
+    g.events.push('burst');
+  }
+  function fire(g) {
+    g.flash=.085;g.gun=CFG.cooldown;g.events.push('laser');
+    // Target the nearest object intersecting the world-space center ray.
+    const hit=g.entities.reduce((best,o)=>{
+      const onRay=!o.dead && o.z>3 && o.z<=CFG.range && Math.hypot(o.x-g.x,o.y-g.y)<o.r;
+      return onRay && (!best || o.z<best.z)?o:best;
+    },null);
+    if(!hit)return;
+    hit.glow=.17;
+    if(--hit.hp>0)return;
+    hit.dead=true;
+    g.score+=hit.kind==='fighter'?350:hit.r>12?100:40;
+    burst(g,hit);
+    if(hit.kind==='rock' && hit.r>12) {
+      for(const side of [-1,1]) rock(g,{r:hit.r*.46,hp:1,x:hit.x+side*hit.r*.56,
+        y:hit.y+side*hit.r*.25,z:hit.z,vx:side*25,vy:side*13});
+    }
+  }
+  function moveFighter(g,e,dt) {
+    e.age+=dt;
+    if(!e.pass){
+      e.x+=((g.x+Math.sin(e.age*1.6)*24)-e.x)*dt*2;
+      e.y+=((g.y+Math.cos(e.age*2)*12)-e.y)*dt*2;
+      e.z-=91*dt;
+      if(e.z< -44){ e.pass=true;e.age=0;e.fire=1.5;g.events.push('tail'); }
+      return;
+    }
+    const pullAway=e.age>8;
+    e.z+=dt*(pullAway?-45:((-23-e.z)*.7));
+    e.x+=(g.x+Math.sin(e.age*2)*11-e.x)*dt*.65;
+    e.y+=(g.y+Math.cos(e.age*2)*6-e.y)*dt*.65;
+    e.fire-=dt;
+    if(!pullAway && e.fire<=0){
+      e.fire=1.45;
+      if(Math.hypot(e.x-g.x,e.y-g.y)<17) damage(g,9);
+      else g.events.push('miss');
+    }
+    if(e.z< -132)e.dead=true;
+  }
+  function step(g,input,dt=CFG.step) {
+    g.events.length=0;
+    if(g.phase!=='playing')return;
+    g.t=Math.min(CFG.duration,g.t+dt);
+    g.px=g.x;g.py=g.y;g.previousTravel=g.travel;g.travel+=CFG.speed*dt;
+    const limit=Math.max(1,Math.hypot(input.x||0,input.y||0));
+    g.x=clamp(g.x+(input.x||0)/limit*CFG.strafe*dt,-CFG.boundX,CFG.boundX);
+    g.y=clamp(g.y+(input.y||0)/limit*CFG.strafe*dt,-CFG.boundY,CFG.boundY);
+    g.gun-=dt;g.flash=Math.max(0,g.flash-dt);g.hurt=Math.max(0,g.hurt-dt);
+    if(input.fire && g.gun<=1e-8)fire(g);
+    g.timer-=dt;
+    if(g.timer<=0){rock(g); g.timer=.64+random(g)*.47;}
+    if(g.t>=g.nextEnemy && !g.enemy){fighter(g);g.nextEnemy=g.t+25;}
+    for(const o of g.entities){
+      if(o.dead)continue;
+      o.px=o.x;o.py=o.y;o.pz=o.z;o.glow=Math.max(0,(o.glow||0)-dt);
+      if(o.kind==='fighter'){moveFighter(g,o,dt);continue;}
+      o.z-=CFG.speed*dt;o.x+=o.vx*dt;o.y+=o.vy*dt;o.angle+=o.spin*dt;
+      if(o.pz>0 && o.z<=0 && Math.hypot(o.x-g.x,o.y-g.y)<o.r*.77+2){
+        damage(g,o.r>12?28:11);burst(g,{...o,z:18});o.dead=true;
+      }
+      if(o.z< -14)o.dead=true;
+    }
+    if(g.enemy?.dead)g.enemy=null;
+    g.entities=g.entities.filter(o=>!o.dead);
+    for(const p of g.effects){p.z-=CFG.speed*.72*dt;p.age+=dt;}
+    g.effects=g.effects.filter(p=>p.age<.44 && p.z>2);
+    if(g.hull<=0)g.phase='lost';
+    else if(CFG.duration-g.t<1e-7){g.t=CFG.duration;g.phase='won';}
+  }
+  root.LaserSim={CFG,create,step,rock,clamp};
+})(typeof module==='object'?module.exports:globalThis);

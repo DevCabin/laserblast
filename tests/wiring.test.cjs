@@ -1,0 +1,48 @@
+/* Lightweight script integration check. This does not emulate browser gestures. */
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+test('the HTML script order boots and routes two independent pointers',()=>{
+  const home=path.join(__dirname,'..');
+  const html=fs.readFileSync(path.join(home,'index.html'),'utf8');
+  function target(){
+    const listeners={};
+    return {dataset:{},style:{setProperty(){}},
+      addEventListener(type,fn){(listeners[type]??=[]).push(fn);},
+      dispatch(type,props={}){for(const f of listeners[type]??[])f({preventDefault(){},...props});},
+      getBoundingClientRect(){return {width:667,height:375,left:0,top:0};},
+      focus(){},setAttribute(){},setPointerCapture(){},getContext(){return context2d;}
+    };
+  }
+  const context2d=new Proxy({}, {get:(o,k)=>o[k]??(()=>({addColorStop(){}}))});
+  const nodes=Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],target()]));
+  const document=Object.assign(target(),{createElement:target,getElementById:id=>nodes[id]});
+  const frame=[];
+  const env={document,devicePixelRatio:1,location:{search:'?test=1'},URLSearchParams,
+    requestAnimationFrame:f=>frame.push(f),addEventListener(){}};
+  env.window=env;
+  vm.createContext(env);
+  for(const match of html.matchAll(/<script defer src="([^"]+)"/g)){
+    vm.runInContext(fs.readFileSync(path.join(home,match[1]),'utf8'),env);
+  }
+  const input=(pointerId,clientX,clientY)=>({pointerId,clientX,clientY,button:0});
+  let t=0;
+  const tick=n=>{for(let i=0;i<n;i++)frame.shift()(t+=17);};
+  tick(1);
+  assert.equal(env.__test.read().phase,'title');
+  nodes.action.dispatch('click');tick(2);
+  nodes.flight.dispatch('pointerdown',input(20,110,210));
+  nodes.fire.dispatch('pointerdown',input(21,550,250));tick(20);
+  assert.equal(env.__test.read().score,100);
+  nodes.flight.dispatch('pointermove',input(20,160,185));tick(8);
+  const {x,y}=env.__test.read();assert.ok(x>0&&y<0);
+  nodes.fire.dispatch('pointerup',input(21,550,250));
+  tick(8);assert.equal(env.__test.read().fire,false);assert.ok(env.__test.read().x>x);
+  nodes.flight.dispatch('lostpointercapture',input(20,160,185));
+  const releasesAt=env.__test.read().x;tick(8);assert.equal(env.__test.read().x,releasesAt);
+  nodes.pause.dispatch('click');const pausedAt=env.__test.read().t;
+  tick(14);assert.equal(env.__test.read().t,pausedAt);
+  nodes.action.dispatch('click');tick(10);assert.ok(env.__test.read().t>pausedAt);
+});

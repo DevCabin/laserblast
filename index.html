@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#071016">
+<title>LASERBLAST · Cockpit Arcade</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="src/sim.js"></script>
+<script defer src="src/render.js"></script>
+<script defer src="src/main.js"></script>
+</head>
+<body>
+<main id="cockpit" aria-label="Laserblast cockpit">
+  <canvas id="view" aria-hidden="true"></canvas>
+  <div id="flight" aria-hidden="true"><i id="stick" hidden></i></div>
+  <div class="system">
+    <button id="audio" type="button" aria-pressed="false">Sound on</button>
+    <button id="pause" type="button" disabled>Pause</button>
+  </div>
+  <button id="fire" type="button" aria-label="Fire laser" disabled><span>FIRE</span><small>HOLD</small></button>
+  <section id="overlay" aria-labelledby="title">
+    <div class="briefing">
+      <p class="eyebrow">FLIGHT SYSTEMS / SECTOR 01</p>
+      <h1 id="title">LASERBLAST</h1>
+      <p id="copy">Punch through the asteroid field.<br>Watch your six.</p>
+      <p class="controls">Drag left side to fly · Hold FIRE<br>Keyboard: WASD / arrows · Space</p>
+      <button id="action" type="button">Launch sortie</button>
+    </div>
+  </section>
+  <p id="rotate">For the full cockpit view, turn your phone sideways.</p>
+</main>
+</body>
+</html>
