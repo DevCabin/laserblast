@@ -1,6 +1,6 @@
 # LASERBLAST
 
-A first-person pixel-arcade shooter in a fighter cockpit. Clear a 90-second asteroid field, split big rocks into smaller hazards, and watch the aft camera when an enemy swings around behind you. Your score and best run appear after the sortie.
+A first-person pixel-arcade shooter in a fighter cockpit. Clear a 90-second asteroid field, split big rocks into smaller hazards, and watch the aft camera when an enemy swings around behind you. Your score and best run appear after the sortie. Orange hunters can pursue from behind, mint-green scouts dart across the forward view, and violet raiders are slower but can take more hits.
 
 | Action | Phone (landscape recommended) | Keyboard |
 | --- | --- | --- |

@@ -45,6 +45,12 @@ In `step()`, the spawn timer starts with a grace period, and new spawn gaps get 
 
 The speed buttons sit next to each other on the right, separate from Fire. Both use the same `bindHold()` adapter as Fire, with separate pointer sets. The keyboard equivalents are **E** and **Shift**. `step()` eases current speed toward the requested throttle; brake wins when both are held. Boost stretches star trails and speeds up depth change. Brake still triggers the overshoot; boost instead widens the gap to a pursuer. Neither changes the 90-second clock.
 
+### Three alien ship types
+
+Follow **`SHIPS` → `fighter()` → `step()`** in `src/sim.js`. A ship instance carries its type, health and point value. Orange hunters still use the original chase and brake-check behavior; only they own `state.enemy` and show up as aft threats. The mint scout and violet raider enter as additional encounters at the times in `WINGS`. They take different paths across the windshield and can damage the player on a close pass without entering the aft chase.
+
+The renderer reads the same ship type to choose its palette and silhouette. A scout takes one hit and scores 150; a raider takes four and scores 500. Try adjusting the raider's health in `SHIPS`, then update the scoring test before touching the drawing code.
+
 ## How Vercel serves the game
 
 1. Git holds the readable source and tests. `vercel.json` tells Vercel to skip package installation and run the Node staging script.
@@ -60,4 +66,4 @@ Optional actual-browser smoke: with Playwright (or Playwright Core with a separa
 
 ## V1 boundaries
 
-Forward flight with bounded strafe, not free-look or six-axis flight. One fighter behavior, no campaign, no upgrades, no network state. Next tuning priority: the feel of rock speed, laser feedback and the readability of the aft warning on a small screen.
+Forward flight with bounded strafe, not free-look or six-axis flight. Three ship types, no campaign, no upgrades, no network state. Next tuning priority: the feel of rock speed, laser feedback and the readability of the aft warning on a small screen.

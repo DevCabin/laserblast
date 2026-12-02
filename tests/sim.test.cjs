@@ -97,3 +97,29 @@ test('boost speeds up forward travel, brake wins simultaneous input, and cruise 
   run(g,2);
   assert.ok(Math.abs(g.speed-CFG.speed)<.1);
 });
+test('the additional ships arrive after the opening and never replace the aft hunter',()=>{
+  const g=create();g.timer=Infinity;g.entities=[];
+  run(g,15);assert.equal(g.entities.length,0);
+  run(g,1.4);const hunter=g.enemy;
+  assert.equal(hunter.model,'hunter');
+  run(g,7.8);
+  const scout=g.entities.find(e=>e.model==='scout');
+  assert.ok(scout);assert.equal(scout.hp,1);assert.equal(g.enemy,hunter);
+  run(g,10);
+  const raider=g.entities.find(e=>e.model==='raider');
+  assert.ok(raider);assert.equal(raider.hp,4);
+  assert.ok(!scout.pass && !raider.pass);
+});
+test('a scout is worth 150 and the armored raider takes four hits for 500',()=>{
+  const g=create();g.timer=Infinity;g.entities=[];g.nextEnemy=Infinity;
+  run(g,24.1);
+  const scout=g.entities.find(e=>e.model==='scout');
+  Object.assign(scout,{x:0,y:0,z:100});step(g,{fire:true});assert.equal(g.score,150);
+  run(g,10);
+  const raider=g.entities.find(e=>e.model==='raider');
+  for(let i=1;i<=4;i++){
+    Object.assign(raider,{x:0,y:0,z:100});g.gun=0;step(g,{fire:true});
+    assert.equal(raider.hp,4-i);
+    assert.equal(g.score,i<4?150:650);
+  }
+});

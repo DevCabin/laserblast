@@ -2,6 +2,15 @@
 ((root) => {
   'use strict';
   const CFG = Object.freeze({ duration:90, step:1/60, speed:62, strafe:39, boundX:59, boundY:32, range:330, cooldown:.14, hull:100, enemyAt:16, brakeSpeed:20, boostSpeed:108, canopyZ:12, canopyX:9, canopyY:6 });
+  const SHIPS=Object.freeze({
+    hunter:Object.freeze({r:8,hp:3,points:350}),
+    scout:Object.freeze({r:6,hp:1,points:150,closing:48,hit:5}),
+    raider:Object.freeze({r:10,hp:4,points:500,closing:14,hit:10})
+  });
+  // Each wing ship gets its own short encounter. Only hunters enter the aft chase.
+  const WINGS=Object.freeze([
+    [24,'scout',-1],[34,'raider',1],[51,'scout',1],[61,'raider',-1],[82,'scout',-1]
+  ]);
   const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
   function random(g) {
     g.seed = (Math.imul(g.seed,1664525)+1013904223) >>> 0;
@@ -9,7 +18,7 @@
   }
   function create(seed=2038) {
     const g={ seed, phase:'playing', t:0, x:0, y:0, px:0, py:0, travel:0, previousTravel:0,
-      timer:5.2, speed:CFG.speed, braking:false, boosting:false, prompt:0, gun:0, flash:0, hurt:0, hull:CFG.hull, score:0, entities:[], effects:[], events:[], enemy:null, nextEnemy:CFG.enemyAt };
+      timer:5.2, speed:CFG.speed, braking:false, boosting:false, prompt:0, gun:0, flash:0, hurt:0, hull:CFG.hull, score:0, entities:[], effects:[], events:[], enemy:null, nextEnemy:CFG.enemyAt, wingIndex:0 };
     rock(g,{x:0,y:0,z:205,r:14,hp:2}); // First target lines up with the reticle.
     return g;
   }
@@ -23,10 +32,14 @@
     g.entities.push(o);
     return o;
   }
-  function fighter(g) {
-    const e={kind:'fighter',x:g.x+20,y:g.y+7,z:230,r:8,hp:3,age:0,fire:0,pass:false};
+  function fighter(g,model='hunter',side=1) {
+    const spec=SHIPS[model];
+    const e={kind:'fighter',model,side,x:clamp(g.x+20*side,-66,66),y:g.y+7,z:230,
+      r:spec.r,hp:spec.hp,points:spec.points,age:0,fire:0,pass:false};
     e.px=e.x;e.py=e.y;e.pz=e.z;
-    g.enemy=e;g.entities.push(e);
+    if(model==='hunter')g.enemy=e;
+    g.entities.push(e);
+    return e;
   }
   function damage(g,n) {
     g.hull=Math.max(0,g.hull-n);
@@ -48,7 +61,7 @@
     hit.glow=.17;
     if(--hit.hp>0)return;
     hit.dead=true;
-    g.score+=hit.kind==='fighter'?350:hit.r>12?100:40;
+    g.score+=hit.kind==='fighter'?hit.points:hit.r>12?100:40;
     burst(g,hit);
     if(hit.kind==='rock' && hit.r>12) {
       for(const side of [-1,1]) rock(g,{r:hit.r*.46,hp:1,x:hit.x+side*hit.r*.56,
@@ -94,6 +107,18 @@
     }
     if(e.z< -132)e.dead=true;
   }
+  function moveWing(g,e,dt) {
+    const spec=SHIPS[e.model];
+    e.age+=dt;
+    const scouting=e.model==='scout', offset=scouting?16:12;
+    const targetX=g.x+e.side*offset+Math.sin(e.age*(scouting?4:1.8))*offset;
+    e.x+=(targetX-e.x)*Math.min(1,dt*(scouting?3:1.55));
+    e.y+=(g.y+Math.cos(e.age*2.65)*8-e.y)*Math.min(1,dt*1.7);
+    e.z-=(g.speed+spec.closing)*dt;
+    // A glancing shot on a near pass, once; wings never become aft threats.
+    if(e.pz>28 && e.z<=28 && Math.hypot(e.x-g.x,e.y-g.y)<e.r+4)damage(g,spec.hit);
+    if(e.z< -12)e.dead=true;
+  }
   function step(g,input,dt=CFG.step) {
     g.events.length=0;
     if(g.phase!=='playing')return;
@@ -117,10 +142,15 @@
       g.timer=gap+random(g)*.42;
     }
     if(g.t>=g.nextEnemy && !g.enemy){fighter(g);g.nextEnemy=g.t+25;}
+    const wave=WINGS[g.wingIndex];
+    if(wave&&g.t>=wave[0]){fighter(g,wave[1],wave[2]);g.wingIndex++;}
     for(const o of g.entities){
       if(o.dead)continue;
       o.px=o.x;o.py=o.y;o.pz=o.z;o.glow=Math.max(0,(o.glow||0)-dt);
-      if(o.kind==='fighter'){moveFighter(g,o,dt);continue;}
+      if(o.kind==='fighter'){
+        if(o.model==='hunter')moveFighter(g,o,dt);else moveWing(g,o,dt);
+        continue;
+      }
       o.z-=g.speed*dt;o.x+=o.vx*dt;o.y+=o.vy*dt;o.angle+=o.spin*dt;
       if(o.pz>CFG.canopyZ && o.z<=CFG.canopyZ){
         // Interpolate to the exact instant the rock crosses the canopy plane.
@@ -140,5 +170,5 @@
     if(g.hull<=0)g.phase='lost';
     else if(CFG.duration-g.t<1e-7){g.t=CFG.duration;g.phase='won';}
   }
-  root.LaserSim={CFG,create,step,rock,clamp};
+  root.LaserSim={CFG,SHIPS,WINGS,create,step,rock,clamp};
 })(typeof module==='object'?module.exports:globalThis);

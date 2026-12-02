@@ -60,11 +60,17 @@
       poly([q[3],q[4],q[5],q[6],[r*.15,r*.28]],'#302d47');
       poly([[0,-r*.36],[r*.38,-r*.16],[r*.2,r*.13],[-r*.17,r*.01]],'#3b384d');
     }
-    function fighter(r,back=false){
-      const tint=back?'#ff966d':'#fab287';
-      poly([[-r,r*.3],[-r*.38,-r*.14],[0,-r*.68],[r*.38,-r*.14],[r,r*.3],[r*.76,r*.52],[0,r*.34],[-r*.76,r*.52]],'#422536',tint);
+    const liveries={
+      hunter:{base:'#422536',rim:'#fab287',drive:'#fc665c',wings:[[-1,.3],[-.38,-.14],[0,-.68],[.38,-.14],[1,.3],[.76,.52],[0,.34],[-.76,.52]]},
+      scout:{base:'#154448',rim:'#78ffda',drive:'#36edb3',wings:[[-1,.12],[-.53,-.41],[-.21,-.12],[0,-.89],[.21,-.12],[.53,-.41],[1,.12],[.34,.51],[0,.34],[-.34,.51]]},
+      raider:{base:'#442650',rim:'#e3adff',drive:'#d46fff',wings:[[-1,-.34],[-.55,-.57],[-.23,-.36],[0,-.64],[.23,-.36],[.55,-.57],[1,-.34],[1,.59],[.46,.73],[0,.48],[-.46,.73],[-1,.59]]}
+    };
+    function fighter(r,model,back=false,glow=false){
+      const look=liveries[model]||liveries.hunter;
+      const tint=glow?'#ffffff':back?'#ff966d':look.rim;
+      poly(look.wings.map(([x,y])=>[x*r,y*r]),look.base,tint);
       poly([[0,-r*.55],[r*.24,r*.06],[0,r*.44],[-r*.24,r*.06]],tint);
-      g.fillStyle='#fc665c';g.fillRect(-r*.51,r*.31,r*.17,r*.2);g.fillRect(r*.34,r*.31,r*.17,r*.2);
+      g.fillStyle=look.drive;g.fillRect(-r*.51,r*.31,r*.17,r*.2);g.fillRect(r*.34,r*.31,r*.17,r*.2);
     }
     function world(state,alpha){
       const depths=state.entities.filter(o=>o.z>3).sort((a,b)=>b.z-a.z);
@@ -74,7 +80,7 @@
         const p=project(lerp(o.px,o.x,alpha),lerp(o.py,o.y,alpha),z),r=p.scale*o.r;
         if(p.x+r<0||p.x-r>w||p.y+r<0||p.y-r>h)continue;
         g.save();g.translate(Math.round(p.x),Math.round(p.y));
-        if(o.kind==='rock')rock(o,r);else fighter(r);
+        if(o.kind==='rock')rock(o,r);else fighter(r,o.model,false,o.glow>0);
         g.restore();
       }
       for(const e of state.effects){
@@ -98,7 +104,7 @@
       if(e && e.z<0){
         const x=a.x+a.w*.5+clamp((state.x-e.x)*1.2,-a.w*.41,a.w*.41);
         const y=a.y+a.h*.52+clamp((e.y-state.y)*.7,-a.h*.31,a.h*.31);
-        g.translate(x,y);fighter(clamp(240/-e.z,3,15),true);
+        g.translate(x,y);fighter(clamp(240/-e.z,3,15),e.model,true,e.glow>0);
       }
       g.restore();
       return a;
