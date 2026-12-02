@@ -1,7 +1,7 @@
 /* Simulation only: no canvas, browser events, wall clock, or audio. */
 ((root) => {
   'use strict';
-  const CFG = Object.freeze({ duration:90, step:1/60, speed:62, strafe:39, boundX:59, boundY:32, range:330, cooldown:.14, hull:100, enemyAt:16 });
+  const CFG = Object.freeze({ duration:90, step:1/60, speed:62, strafe:39, boundX:59, boundY:32, range:330, cooldown:.14, hull:100, enemyAt:16, brakeSpeed:20, canopyZ:12, canopyX:9, canopyY:6 });
   const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
   function random(g) {
     g.seed = (Math.imul(g.seed,1664525)+1013904223) >>> 0;
@@ -9,7 +9,7 @@
   }
   function create(seed=2038) {
     const g={ seed, phase:'playing', t:0, x:0, y:0, px:0, py:0, travel:0, previousTravel:0,
-      timer:1.05, gun:0, flash:0, hurt:0, hull:CFG.hull, score:0, entities:[], effects:[], events:[], enemy:null, nextEnemy:CFG.enemyAt };
+      timer:5.2, speed:CFG.speed, braking:false, prompt:0, gun:0, flash:0, hurt:0, hull:CFG.hull, score:0, entities:[], effects:[], events:[], enemy:null, nextEnemy:CFG.enemyAt };
     rock(g,{x:0,y:0,z:205,r:14,hp:2}); // First target lines up with the reticle.
     return g;
   }
@@ -57,6 +57,12 @@
   }
   function moveFighter(g,e,dt) {
     e.age+=dt;
+    if(e.overshot){
+      e.z+=dt*35; // It is crossing ahead and pulling away.
+      if(e.age>1.1)e.x+=e.exitSide*dt*15;
+      if(e.z>CFG.range)e.dead=true;
+      return;
+    }
     if(!e.pass){
       e.x+=((g.x+Math.sin(e.age*1.6)*24)-e.x)*dt*2;
       e.y+=((g.y+Math.cos(e.age*2)*12)-e.y)*dt*2;
@@ -64,7 +70,19 @@
       if(e.z< -44){ e.pass=true;e.age=0;e.fire=1.5;g.events.push('tail'); }
       return;
     }
-    const pullAway=e.age>8;
+    const pullAway=e.age>8 && !e.brakeCheck;
+    if(g.braking && !pullAway && !e.brakeCheck)e.brakeCheck=true;
+    if(e.brakeCheck){
+      // The pursuer cannot shed speed as quickly as the player's fighter.
+      e.z+=dt*(CFG.speed+16-g.speed);
+      e.x+=(g.x-e.x)*Math.min(1,dt*6);
+      e.y+=(g.y-e.y)*Math.min(1,dt*6);
+      if(e.z>=20){
+        e.pass=false;e.overshot=true;e.age=0;e.exitSide=e.x<g.x?-1:1;
+        g.prompt=2.4;g.events.push('overshoot');
+      }
+      return;
+    }
     e.z+=dt*(pullAway?-45:((-23-e.z)*.7));
     e.x+=(g.x+Math.sin(e.age*2)*11-e.x)*dt*.65;
     e.y+=(g.y+Math.cos(e.age*2)*6-e.y)*dt*.65;
@@ -80,22 +98,37 @@
     g.events.length=0;
     if(g.phase!=='playing')return;
     g.t=Math.min(CFG.duration,g.t+dt);
-    g.px=g.x;g.py=g.y;g.previousTravel=g.travel;g.travel+=CFG.speed*dt;
+    g.px=g.x;g.py=g.y;g.previousTravel=g.travel;
+    g.braking=!!input.brake;
+    const throttle=g.braking?CFG.brakeSpeed:CFG.speed;
+    g.speed+=(throttle-g.speed)*Math.min(1,dt*(g.braking?10:3.5));
+    g.travel+=g.speed*dt;
+    g.prompt=Math.max(0,g.prompt-dt);
     const limit=Math.max(1,Math.hypot(input.x||0,input.y||0));
     g.x=clamp(g.x+(input.x||0)/limit*CFG.strafe*dt,-CFG.boundX,CFG.boundX);
     g.y=clamp(g.y+(input.y||0)/limit*CFG.strafe*dt,-CFG.boundY,CFG.boundY);
     g.gun-=dt;g.flash=Math.max(0,g.flash-dt);g.hurt=Math.max(0,g.hurt-dt);
     if(input.fire && g.gun<=1e-8)fire(g);
     g.timer-=dt;
-    if(g.timer<=0){rock(g); g.timer=.64+random(g)*.47;}
+    if(g.timer<=0){
+      rock(g);
+      const gap=g.t<16?3.3:g.t<35?1.45:.75;
+      g.timer=gap+random(g)*.42;
+    }
     if(g.t>=g.nextEnemy && !g.enemy){fighter(g);g.nextEnemy=g.t+25;}
     for(const o of g.entities){
       if(o.dead)continue;
       o.px=o.x;o.py=o.y;o.pz=o.z;o.glow=Math.max(0,(o.glow||0)-dt);
       if(o.kind==='fighter'){moveFighter(g,o,dt);continue;}
-      o.z-=CFG.speed*dt;o.x+=o.vx*dt;o.y+=o.vy*dt;o.angle+=o.spin*dt;
-      if(o.pz>0 && o.z<=0 && Math.hypot(o.x-g.x,o.y-g.y)<o.r*.77+2){
-        damage(g,o.r>12?28:11);burst(g,{...o,z:18});o.dead=true;
+      o.z-=g.speed*dt;o.x+=o.vx*dt;o.y+=o.vy*dt;o.angle+=o.spin*dt;
+      if(o.pz>CFG.canopyZ && o.z<=CFG.canopyZ){
+        // Interpolate to the exact instant the rock crosses the canopy plane.
+        const at=(o.pz-CFG.canopyZ)/(o.pz-o.z);
+        const dx=o.px-g.px+((o.x-g.x)-(o.px-g.px))*at;
+        const dy=o.py-g.py+((o.y-g.y)-(o.py-g.py))*at;
+        if(Math.hypot(dx/(o.r+CFG.canopyX),dy/(o.r+CFG.canopyY))<=1){
+          damage(g,o.r>12?28:11);burst(g,{...o,z:18});o.dead=true;
+        }
       }
       if(o.z< -14)o.dead=true;
     }

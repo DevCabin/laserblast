@@ -140,7 +140,7 @@
       ctx.font='700 '+font+'px monospace';ctx.textAlign='center';
       const tail=state.enemy?.pass;
       ctx.fillStyle=tail?'#ff9b80':'#a1eae7';
-      ctx.fillText(tail?'AFT · HOSTILE':'AFT CAM',cssW*.5,(a.y+a.h)*cssH/h+font+3);
+      ctx.fillText(state.prompt>0?'OVERSHOT · FIRE':tail?'AFT · HOLD BRAKE':'AFT CAM',cssW*.5,(a.y+a.h)*cssH/h+font+3);
       ctx.fillStyle='#a1eae7';
       ctx.fillText('HULL '+state.hull+'%  /  '+String(state.score).padStart(4,'0')+' PTS  /  '+Math.ceil(CFG.duration-state.t)+'s',cssW*.5,cssH*.948);
     }

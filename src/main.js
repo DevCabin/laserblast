@@ -4,10 +4,10 @@
   const byId=id=>document.getElementById(id);
   const {CFG,clamp}=LaserSim;
   const renderer=LaserRender.create(byId('view'));
-  const flight=byId('flight'),stick=byId('stick'),fire=byId('fire'),pause=byId('pause'),audio=byId('audio');
+  const flight=byId('flight'),stick=byId('stick'),fire=byId('fire'),brake=byId('brake'),pause=byId('pause'),audio=byId('audio');
   const overlay=byId('overlay'),title=byId('title'),copy=byId('copy'),action=byId('action');
-  const keys=new Set(), firePointers=new Set();
-  let tapFire=false, state=LaserSim.create(), phase='title', stickPointer=null, anchorX=0,anchorY=0,x=0,y=0;
+  const keys=new Set(), firePointers=new Set(), brakePointers=new Set();
+  let tapBrake=false, tapFire=false, state=LaserSim.create(), phase='title', stickPointer=null, anchorX=0,anchorY=0,x=0,y=0;
   let best=0, muted=false, sound, accumulator=0, last;
   try{best=Number(localStorage.getItem('laserblast-best'))||0;muted=localStorage.getItem('laserblast-mute')==='1';}catch{}
   function remember(k,v){try{localStorage.setItem(k,String(v));}catch{}}
@@ -21,7 +21,7 @@
   }
   function play(event){
     if(muted||!sound||sound.state!=='running')return;
-    const p={laser:[610,165,.075,.055,'triangle'],burst:[127,35,.22,.13,'sawtooth'],damage:[175,39,.23,.15,'triangle'],tail:[410,690,.24,.095,'square'],miss:[240,490,.11,.04,'sine']}[event];
+    const p={laser:[610,165,.075,.055,'triangle'],burst:[127,35,.22,.13,'sawtooth'],damage:[175,39,.23,.15,'triangle'],tail:[410,690,.24,.095,'square'],overshoot:[280,550,.25,.1,'triangle'],miss:[240,490,.11,.04,'sine']}[event];
     if(!p)return;
     const t=sound.currentTime,osc=sound.createOscillator(),gain=sound.createGain();
     osc.type=p[4];osc.frequency.setValueAtTime(p[0],t);osc.frequency.exponentialRampToValueAtTime(p[1],t+p[2]);
@@ -29,19 +29,23 @@
     osc.connect(gain).connect(sound.destination);osc.start(t);osc.stop(t+p[2]);
   }
   function clear(){
-    keys.clear();firePointers.clear();tapFire=false;stickPointer=null;x=y=0;stick.hidden=true;
-    fire.dataset.held='false';
+    keys.clear();firePointers.clear();brakePointers.clear();tapBrake=tapFire=false;stickPointer=null;x=y=0;stick.hidden=true;
+    fire.dataset.held=brake.dataset.held='false';
   }
   function updateFire(){
     const pressed=firePointers.size>0||keys.has('Space');
     fire.dataset.held=String(pressed);return pressed;
   }
+  function updateBrake(){
+    const pressed=brakePointers.size>0||keys.has('ShiftLeft')||keys.has('ShiftRight');
+    brake.dataset.held=String(pressed);return pressed;
+  }
   function playing(){
-    phase='playing';overlay.hidden=true;pause.disabled=fire.disabled=false;clear();accumulator=0;last=undefined;
+    phase='playing';overlay.hidden=true;pause.disabled=fire.disabled=brake.disabled=false;clear();accumulator=0;last=undefined;
   }
   function start(seed){state=LaserSim.create(seed);playing();}
   function show(next,headline,message,label){
-    phase=next;clear();accumulator=0;pause.disabled=fire.disabled=true;
+    phase=next;clear();accumulator=0;pause.disabled=fire.disabled=brake.disabled=true;
     overlay.hidden=false;title.textContent=headline;copy.textContent=message;action.textContent=label;action.focus({preventScroll:true});
   }
   function pauseGame(){if(phase==='playing')show('paused','PAUSED','Your flight is on hold.','Resume flight');}
@@ -69,23 +73,27 @@
   for(const name of ['pointerup','pointercancel','lostpointercapture'])flight.addEventListener(name,e=>{
     if(e.pointerId===stickPointer){x=y=0;stickPointer=null;stick.hidden=true;}
   });
-  fire.addEventListener('pointerdown',e=>{
-    if(phase!=='playing'||e.button!==0)return;
-    e.preventDefault();firePointers.add(e.pointerId);fire.setPointerCapture(e.pointerId);updateFire();
-  });
-  for(const name of ['pointerup','pointercancel','lostpointercapture'])fire.addEventListener(name,e=>{
-    firePointers.delete(e.pointerId);updateFire();
-  });
-  fire.addEventListener('click',e=>{if(e.detail===0 && phase==='playing')tapFire=true;});
-  const gameKeys=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space']);
+  function bindHold(button,pointers,refresh,onClick){
+    button.addEventListener('pointerdown',e=>{
+      if(phase!=='playing'||e.button!==0)return;
+      e.preventDefault();pointers.add(e.pointerId);button.setPointerCapture(e.pointerId);refresh();
+    });
+    for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,e=>{
+      pointers.delete(e.pointerId);refresh();
+    });
+    button.addEventListener('click',e=>{if(e.detail===0&&phase==='playing')onClick();});
+  }
+  bindHold(fire,firePointers,updateFire,()=>{tapFire=true;});
+  bindHold(brake,brakePointers,updateBrake,()=>{tapBrake=true;});
+  const gameKeys=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','ShiftLeft','ShiftRight']);
   document.addEventListener('keydown',e=>{
     if((e.code==='Escape'||e.code==='KeyP')&&!e.repeat){
       if(phase==='playing')pauseGame();else if(phase==='paused')playing();
       return;
     }
-    if(phase==='playing'&&gameKeys.has(e.code)){e.preventDefault();keys.add(e.code);updateFire();}
+    if(phase==='playing'&&gameKeys.has(e.code)){e.preventDefault();keys.add(e.code);updateFire();updateBrake();}
   });
-  document.addEventListener('keyup',e=>{keys.delete(e.code);updateFire();});
+  document.addEventListener('keyup',e=>{keys.delete(e.code);updateFire();updateBrake();});
   window.addEventListener('blur',pauseGame);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame();});
   window.addEventListener('resize',renderer.resize);
@@ -98,9 +106,9 @@
         LaserSim.step(state,{
           x:clamp(x+down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),-1,1),
           y:clamp(y+down('KeyS','ArrowDown')-down('KeyW','ArrowUp'),-1,1),
-          fire:updateFire()||tapFire
+          fire:updateFire()||tapFire,brake:updateBrake()||tapBrake
         });
-        tapFire=false;accumulator-=CFG.step;
+        tapFire=tapBrake=false;accumulator-=CFG.step;
         for(const event of state.events)play(event);
         if(state.phase!=='playing')finish();
       }
@@ -111,6 +119,6 @@
   requestAnimationFrame(frame);
   if(new URLSearchParams(location.search).has('test'))window.__test={start,pause:pauseGame,read:()=>({
     phase,x:state.x,y:state.y,t:state.t,score:state.score,hull:state.hull,
-    rockCount:state.entities.filter(o=>o.kind==='rock').length,aft:!!state.enemy?.pass,fire:updateFire()||tapFire
+    rockCount:state.entities.filter(o=>o.kind==='rock').length,aft:!!state.enemy?.pass,overshot:!!state.enemy?.overshot,speed:state.speed,fire:updateFire(),brake:updateBrake()||tapFire,brake:updateBrake()||tapBrake
   })};
 })();

@@ -56,3 +56,34 @@ test('an ordinary hold-fire run with varied steering can complete all 90 seconds
   }
   assert.equal(g.phase,'won');assert.ok(g.score>=100);assert.ok(min<=100);
 });
+test('opening presents one target; later rocks arrive gradually',()=>{
+  const g=create();
+  run(g,4,{fire:true});
+  assert.equal(g.score,100);
+  assert.equal(g.entities.length,0);
+  run(g,2);
+  assert.equal(g.entities.length,1);
+  run(g,3.5);
+  assert.ok(g.entities.length<=2);
+});
+test('a center pass clips the canopy exactly once; an edge pass is harmless',()=>{
+  const g=create();g.entities=[];g.timer=Infinity;
+  rock(g,{x:14,y:0,z:13,r:8,hp:1,vx:0,vy:0});
+  rock(g,{x:34,y:0,z:13,r:8,hp:1,vx:0,vy:0});
+  run(g,.5);
+  assert.equal(g.hull,89);
+  run(g,.5);assert.equal(g.hull,89);
+});
+test('braking slows traversal, sends the tail ahead, and makes it shootable',()=>{
+  const g=create();g.timer=Infinity;g.entities=[];
+  run(g,19.6);
+  assert.ok(g.enemy.pass);
+  const chase=g.enemy;
+  const before=g.travel;
+  run(g,1.8,{brake:true});
+  assert.ok(g.travel-before<1.8*CFG.speed);
+  assert.ok(chase.overshot && !chase.pass && chase.z>0);
+  assert.equal(g.hull,100);
+  run(g,.6,{fire:true});
+  assert.equal(g.score,350);assert.equal(g.enemy,null);
+});

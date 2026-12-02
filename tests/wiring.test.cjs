@@ -40,6 +40,9 @@ test('the HTML script order boots and routes two independent pointers',()=>{
   const {x,y}=env.__test.read();assert.ok(x>0&&y<0);
   nodes.fire.dispatch('pointerup',input(21,550,250));
   tick(8);assert.equal(env.__test.read().fire,false);assert.ok(env.__test.read().x>x);
+  nodes.brake.dispatch('pointerdown',input(22,480,270));tick(12);
+  assert.equal(env.__test.read().brake,true);assert.ok(env.__test.read().speed<50);
+  nodes.brake.dispatch('pointercancel',input(22,480,270));assert.equal(env.__test.read().brake,false);
   nodes.flight.dispatch('lostpointercapture',input(20,160,185));
   const releasesAt=env.__test.read().x;tick(8);assert.equal(env.__test.read().x,releasesAt);
   nodes.pause.dispatch('click');const pausedAt=env.__test.read().t;

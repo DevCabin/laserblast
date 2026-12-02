@@ -16,11 +16,11 @@ Visit `http://localhost:8901`. On Windows, `py -m http.server 8901` also works i
 
 | When you do this… | Read this file/function | What to watch for |
 | --- | --- | --- |
-| Open the page | `index.html`, `style.css` | The canvas draws the world, but Launch, Fire, Pause and Sound are HTML buttons. The scripts load in dependency order. |
+| Open the page | `index.html`, `style.css` | The canvas draws the world, but Launch, Fire, Brake, Pause and Sound are HTML buttons. The scripts load in dependency order. |
 | Press Launch | `src/main.js`: `start()`, `playing()` | Reset the game state and held input, close the overlay, and unlock audio on the user gesture. |
-| Drag to fly and hold Fire | `src/main.js`: `stickMove()`, `frame()` | The left pointer owns the stick; the fire button tracks its own pointer IDs. Cancellation, capture loss and pause clear controls so a thumb cannot get stuck. Keyboard and touch both become the same `{x, y, fire}` input. |
+| Drag to fly and hold Fire | `src/main.js`: `stickMove()`, `frame()` | The left pointer owns the stick; the fire button tracks its own pointer IDs. Cancellation, capture loss and pause clear controls so a thumb cannot get stuck. Keyboard and touch both become the same `{x, y, fire, brake}` input. |
 | Shoot a rock | `src/sim.js`: `step()`, `fire()` | The simulation checks the forward ray against objects in world coordinates. The nearest eligible object takes the hit. Big rocks split into two smaller collidable rocks. |
-| Watch the fighter pass | `src/sim.js`: `moveFighter()`; `src/render.js`: `aft()` | At negative depth the fighter has passed you. The aft display reads the same entity, not a second simulated enemy. Move laterally or vertically to evade. |
+| Watch the fighter pass | `src/sim.js`: `moveFighter()`; `src/render.js`: `aft()` | At negative depth the fighter has passed you. The aft display reads the same entity, not a second simulated enemy. Brake slows the player so an active pursuer overshoots into the forward view. It then flies away from the center, giving you a short shooting window. |
 | See the result | `src/main.js`: `finish()` | Out of hull loses; 90 seconds surviving wins. Best score and sound preference persist in this browser only. |
 
 ### Why the rock grows
@@ -36,6 +36,10 @@ The player stays facing forward and strafes in world `x` and `y`. An object’s 
 - Set `enemyAt` to 5 in `CFG` in `src/sim.js` and trace the fighter from windshield to aft camera. Revert the change after trying it.
 - Set a large rock’s health or points in the simulation, not the drawing code. Predict which unit test should change before running it.
 - Try left-thumb steering and right-thumb firing together, then lift only your firing thumb. Steering should continue. Rotate or background the tab, and make sure no old press resumes.
+
+### Tuning asteroid difficulty
+
+In `step()`, the spawn timer starts with a grace period, and new spawn gaps get shorter at 16 and 35 seconds. A rock can hit only when it crosses `CFG.canopyZ`. At that exact crossing the simulation interpolates both positions and checks an ellipse around the player, expanded by the rock radius. On a hit the rock is removed, so it cannot double-charge the same collision. This is independent of screen size; the canopy graphic is not the hitbox.
 
 ## Checks
 
