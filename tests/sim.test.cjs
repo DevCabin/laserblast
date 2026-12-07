@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {LaserSim:{CFG,SHIPS,WINGS,create,rock,step,isPursuing}}=require('../src/sim.js');
+const {LaserSim:{CFG,SHIPS,WINGS,ROCKS,ROCK_MIX,create,rock,step,isPursuing}}=require('../src/sim.js');
 function run(g,seconds,input={}){for(let i=0;i<Math.round(seconds/CFG.step);i++)step(g,input);}
 test('replays are deterministic, including generated rock shapes',()=>{
   const a=create(123),b=create(123);
@@ -123,7 +123,7 @@ test('a scout is worth 150 and the armored raider takes four hits for 500',()=>{
 });
 
 test('every ship type transitions to aft pursuit and can be brake-checked',()=>{
-  for(const [at,model] of [[CFG.enemyAt,'hunter'],[24,'scout'],[34,'raider'],[48,'heavy']]){
+  for(const [at,model] of [[CFG.enemyAt,'hunter'],...WINGS]){
     const g=create();g.timer=Infinity;g.entities=[];g.t=at-CFG.step/2;
     if(model==='hunter')g.wingIndex=WINGS.length;
     else {g.nextEnemy=Infinity;g.wingIndex=WINGS.findIndex(w=>w[1]===model);}
@@ -147,5 +147,58 @@ test('red heavies are intermittent after halfway and take six hits for 800 point
   for(let i=1;i<=6;i++){
     Object.assign(heavy,{x:0,y:0,z:100});g.gun=0;step(g,{fire:true});
     assert.equal(heavy.hp,6-i);assert.equal(g.score,i===6?800:0);
+  }
+});
+
+test('the early asteroid schedule introduces stone, ice and iron gradually',()=>{
+  const g=create();
+  g.nextEnemy=Infinity;g.wingIndex=WINGS.length;g.hull=1000;
+  const found=[];
+  for(let i=0;i<1000;i++){
+    const index=g.rockIndex;
+    step(g,{x:1,y:1});
+    if(index!==g.rockIndex)found.push(g.entities.at(-1).type);
+  }
+  assert.deepEqual(found,ROCK_MIX.slice(0,4));
+  assert.deepEqual(found,['stone','ice','stone','iron']);
+});
+
+test('ice shatters in one hit into three outward-moving shards; iron takes four and does not split',()=>{
+  for(const [type,hits,count] of [['ice',1,3],['iron',4,0]]){
+    const g=create();g.entities=[];
+    const target=rock(g,{type,x:0,y:0,z:200,vx:0,vy:0});
+    for(let i=1;i<=hits;i++){
+      g.gun=0;step(g,{fire:true});
+      assert.equal(target.hp,hits-i);
+      assert.equal(g.score,i===hits?ROCKS[type].points:0);
+    }
+    assert.equal(g.entities.length,count);
+    for(const e of g.entities){
+      assert.equal(e.type,'shard');
+      assert.ok(e.x*e.vx+e.y*e.vy>0);
+    }
+  }
+});
+
+test('all rock types use their own impact damage and cannot hit twice',()=>{
+  for(const [type,{damage}] of Object.entries(ROCKS)){
+    const g=create();g.entities=[];
+    rock(g,{type,x:0,y:0,z:13,vx:0,vy:0});
+    run(g,.5);assert.equal(g.hull,100-damage,type);
+    run(g,.5);assert.equal(g.hull,100-damage,type);
+  }
+});
+
+test('the skimmer dives and the wraith sweeps horizontally before pursuing',()=>{
+  for(const model of ['skimmer','wraith']){
+    const g=create();g.entities=[];g.timer=Infinity;g.nextEnemy=Infinity;
+    g.wingIndex=WINGS.findIndex(w=>w[1]===model);g.t=WINGS[g.wingIndex][0];
+    step(g,{});
+    const e=g.entities[0],startY=e.y;
+    assert.equal(e.hp,model==='skimmer'?2:3);
+    run(g,1.45);
+    assert.equal(e.pass,false);
+    if(model==='skimmer')assert.ok(startY< -25&&e.y>15);
+    else assert.ok(-e.side*e.x>22&&Math.abs(e.y)<10);
   }
 });

@@ -6,13 +6,23 @@
     hunter:Object.freeze({r:8,hp:3,points:350,closing:29,chase:8,firstShot:1.5,interval:1.45,hit:9}),
     scout:Object.freeze({r:6,hp:1,points:150,closing:48,chase:5.1,firstShot:1.65,interval:2.4,hit:4}),
     raider:Object.freeze({r:10,hp:4,points:500,closing:14,chase:6.2,firstShot:1.7,interval:2.25,hit:7}),
+    skimmer:Object.freeze({r:7,hp:2,points:250,closing:38,chase:5.4,firstShot:1.9,interval:2.6,hit:5}),
+    wraith:Object.freeze({r:9,hp:3,points:425,closing:22,chase:6.4,firstShot:1.7,interval:2,hit:8}),
     heavy:Object.freeze({r:13,hp:6,points:800,closing:18,chase:7,firstShot:1.85,interval:2.35,hit:11})
   });
   // Extra contacts arrive at scheduled times; the heavies are reserved for the second half.
   const WINGS=Object.freeze([
-    [24,'scout',-1],[34,'raider',1],[48,'heavy',-1],[54,'scout',1],
-    [62,'raider',-1],[72,'heavy',1],[82,'scout',-1]
+    [24,'scout',-1],[34,'raider',1],[42,'skimmer',1],[48,'heavy',-1],
+    [62,'wraith',-1],[72,'heavy',1],[82,'scout',-1]
   ]);
+  const ROCKS=Object.freeze({
+    stone:Object.freeze({r:14,hp:2,points:100,damage:28,children:2}),
+    ice:Object.freeze({r:12,hp:1,points:80,damage:16,children:3}),
+    iron:Object.freeze({r:17,hp:4,points:200,damage:34,children:0}),
+    shard:Object.freeze({r:6,hp:1,points:40,damage:11,children:0})
+  });
+  // Readable introductions, then repeating mixes across the 90-second run.
+  const ROCK_MIX=Object.freeze(['stone','ice','stone','iron','ice','stone','ice','iron','stone','stone','ice']);
   const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
   function random(g) {
     g.seed = (Math.imul(g.seed,1664525)+1013904223) >>> 0;
@@ -20,23 +30,29 @@
   }
   function create(seed=2038) {
     const g={ seed, phase:'playing', t:0, x:0, y:0, px:0, py:0, travel:0, previousTravel:0,
-      timer:5.2, speed:CFG.speed, braking:false, boosting:false, prompt:0, gun:0, flash:0, hurt:0, hull:CFG.hull, score:0, entities:[], effects:[], events:[], enemy:null, nextEnemy:CFG.enemyAt, wingIndex:0 };
+      timer:5.2, rockIndex:0, speed:CFG.speed, braking:false, boosting:false, prompt:0, gun:0, flash:0, hurt:0, hull:CFG.hull, score:0, entities:[], effects:[], events:[], enemy:null, nextEnemy:CFG.enemyAt, wingIndex:0 };
     rock(g,{x:0,y:0,z:205,r:14,hp:2}); // First target lines up with the reticle.
     return g;
   }
   function rock(g, fields={}) {
-    const r=fields.r??(9+random(g)*13);
-    const o={kind:'rock',x:(random(g)-.5)*140,y:(random(g)-.5)*80,z:275+random(g)*75,
-      r,hp:r>12?2:1, vx:(random(g)-.5)*7, vy:(random(g)-.5)*5,
-      angle:random(g)*Math.PI*2, spin:(random(g)-.5)*1.7,
-      shape:Array.from({length:9},()=>.72+random(g)*.28), ...fields};
+    const type=fields.type??(fields.r!==undefined&&fields.r<=12?'shard':'stone');
+    const spec=ROCKS[type];
+    const roll=fields.r===undefined?random(g):.5;
+    const r=fields.r??(type==='stone'?13+roll*7:spec.r+(roll-.5)*5);
+    const drift=type==='ice'?2:type==='iron'?.35:1;
+    const o={kind:'rock',type,x:(random(g)-.5)*140,y:(random(g)-.5)*80,z:275+random(g)*75,
+      r,hp:spec.hp,points:spec.points,damage:spec.damage,children:spec.children,
+      vx:(random(g)-.5)*7*drift,vy:(random(g)-.5)*5*drift,
+      angle:random(g)*Math.PI*2,spin:(random(g)-.5)*1.7*drift,
+      shape:Array.from({length:9},(_,i)=>type==='ice'
+        ?(i%2?.55+random(g)*.18:.86+random(g)*.14):.72+random(g)*.28), ...fields};
     o.px=o.x;o.py=o.y;o.pz=o.z;
     g.entities.push(o);
     return o;
   }
   function fighter(g,model='hunter',side=1) {
     const spec=SHIPS[model];
-    const e={kind:'fighter',model,side,x:clamp(g.x+20*side,-66,66),y:g.y+7,z:230,
+    const e={kind:'fighter',model,side,x:clamp(g.x+20*side,-66,66),y:g.y+(model==='skimmer'?-30:7),z:230,
       r:spec.r,hp:spec.hp,points:spec.points,age:0,fire:0,pass:false,retreat:false};
     e.px=e.x;e.py=e.y;e.pz=e.z;
     if(model==='hunter')g.enemy=e;
@@ -63,11 +79,17 @@
     hit.glow=.17;
     if(--hit.hp>0)return;
     hit.dead=true;
-    g.score+=hit.kind==='fighter'?hit.points:hit.r>12?100:40;
+    g.score+=hit.points;
     burst(g,hit);
-    if(hit.kind==='rock' && hit.r>12) {
-      for(const side of [-1,1]) rock(g,{r:hit.r*.46,hp:1,x:hit.x+side*hit.r*.56,
+    if(hit.kind==='rock' && hit.children===2) {
+      for(const side of [-1,1]) rock(g,{type:'shard',r:hit.r*.46,x:hit.x+side*hit.r*.56,
         y:hit.y+side*hit.r*.25,z:hit.z,vx:side*25,vy:side*13});
+    } else if(hit.kind==='rock' && hit.children===3) {
+      // Send the small pieces outward so a deliberate shot opens a path.
+      for(let i=0;i<3;i++){
+        const a=i*2*Math.PI/3+Math.PI/2,c=Math.cos(a),s=Math.sin(a);
+        rock(g,{type:'shard',r:hit.r*.30,x:hit.x+c*hit.r*.52,y:hit.y+s*hit.r*.52,z:hit.z,vx:c*30,vy:s*30});
+      }
     }
   }
   const isPursuing=e=>e.kind==='fighter' && e.pass && !e.retreat;
@@ -83,8 +105,18 @@
     if(!e.pass){
       const scout=e.model==='scout',hunter=e.model==='hunter';
       const nextX=g.x+(hunter?0:e.side*(scout?15:11))+Math.sin(e.age*(scout?4:1.6))*(hunter?24:scout?16:12);
-      e.x+=(nextX-e.x)*dt*(scout?3:2);
-      e.y+=((g.y+Math.cos(e.age*2)*12)-e.y)*dt*2;
+      if(e.model==='skimmer'){
+        // A pronounced high-to-low dive, then a short upward pull.
+        e.x+=(g.x+e.side*(17-e.age*5)-e.x)*dt*2.5;
+        e.y+=(g.y-30+57*Math.sin(Math.min(Math.PI,e.age*1.04))-e.y)*dt*4;
+      } else if(e.model==='wraith'){
+        // Sweep across the windshield twice; a broader rhythm than the scout's darting.
+        e.x+=(g.x+e.side*39*Math.cos(e.age*2.3)-e.x)*dt*4.5;
+        e.y+=(g.y+7*Math.sin(e.age*2.3)-e.y)*dt*2;
+      } else {
+        e.x+=(nextX-e.x)*dt*(scout?3:2);
+        e.y+=((g.y+Math.cos(e.age*2)*12)-e.y)*dt*2;
+      }
       e.z-=(g.speed+spec.closing)*dt;
       if(e.z< -44){e.pass=true;e.age=0;e.fire=spec.firstShot;g.events.push('tail');}
       return;
@@ -132,7 +164,7 @@
     if(input.fire && g.gun<=1e-8)fire(g);
     g.timer-=dt;
     if(g.timer<=0){
-      rock(g);
+      rock(g,{type:ROCK_MIX[g.rockIndex++%ROCK_MIX.length]});
       const gap=g.t<16?3.3:g.t<35?1.45:.75;
       g.timer=gap+random(g)*.42;
     }
@@ -150,7 +182,7 @@
         const dx=o.px-g.px+((o.x-g.x)-(o.px-g.px))*at;
         const dy=o.py-g.py+((o.y-g.y)-(o.py-g.py))*at;
         if(Math.hypot(dx/(o.r+CFG.canopyX),dy/(o.r+CFG.canopyY))<=1){
-          damage(g,o.r>12?28:11);burst(g,{...o,z:18});o.dead=true;
+          damage(g,o.damage);burst(g,{...o,z:18});o.dead=true;
         }
       }
       if(o.z< -14)o.dead=true;
@@ -162,5 +194,5 @@
     if(g.hull<=0)g.phase='lost';
     else if(CFG.duration-g.t<1e-7){g.t=CFG.duration;g.phase='won';}
   }
-  root.LaserSim={CFG,SHIPS,WINGS,create,step,rock,clamp,isPursuing};
+  root.LaserSim={CFG,SHIPS,WINGS,ROCKS,ROCK_MIX,create,step,rock,clamp,isPursuing};
 })(typeof module==='object'?module.exports:globalThis);

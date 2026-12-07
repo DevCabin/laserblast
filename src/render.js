@@ -29,7 +29,46 @@
       const scale=d/z;
       return {x:w*.5+(x-flightX)*scale,y:h*.445+(y-flightY)*scale,scale};
     }
-    function space(travel,time,speed){
+    // Distance windows, not wall-clock timers. Boost passes scenery sooner;
+    // pausing freezes it with everything else. The gaps leave open sky.
+    const flybys=[
+      {from:0,to:1120,side:1,y:.29,size:.078,lit:'#6c5974',mid:'#37334e',dark:'#101322',band:'#7b6574',kind:'bands'},
+      {from:1400,to:3090,side:-1,y:.34,size:.086,lit:'#69c3c2',mid:'#285461',dark:'#101e38',band:'#8ebfbd',kind:'rings'},
+      {from:3470,to:5270,side:1,y:.23,size:.062,lit:'#edb47e',mid:'#884533',dark:'#2c1b2a',band:'#46253b',kind:'craters'}
+    ];
+    const smooth=t=>{const v=clamp(t,0,1);return v*v*(3-2*v);};
+    function planets(travel){
+      for(const body of flybys){
+        const t=(travel-body.from)/(body.to-body.from);
+        if(t<0||t>=1)continue;
+        const alpha=(body.from===0?1:smooth(t/.28))*smooth((1-t)/.46);
+        const x=w*(.5+body.side*(.22+t*.40))-flightX*.16;
+        const y=h*(body.y-.11*t)-flightY*.16;
+        const r=w*body.size*(.72+t*.64);
+        g.save();g.translate(x,y);g.globalAlpha=alpha;
+        if(body.kind==='rings'){
+          g.strokeStyle=body.band;g.lineWidth=r*.13;
+          g.beginPath();g.ellipse(0,0,r*1.8,r*.38,-.30,0,Math.PI*2);g.stroke();
+        }
+        const light=g.createRadialGradient(-r*.37,-r*.48,0,0,0,r);
+        light.addColorStop(0,body.lit);light.addColorStop(.58,body.mid);light.addColorStop(1,body.dark);
+        g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.fillStyle=light;g.fill();
+        if(body.kind==='bands'){
+          g.clip();g.strokeStyle=body.band+'66';g.lineWidth=2;
+          for(let i=0;i<8;i++){g.beginPath();g.ellipse(Math.cos(i)*3,r*(i*.21-1),r,r*.17,-.14,0,Math.PI*2);g.stroke();}
+        } else if(body.kind==='rings'){
+          g.strokeStyle=body.band;g.lineWidth=r*.13;
+          g.beginPath();g.ellipse(0,0,r*1.8,r*.38,-.30,0,Math.PI);g.stroke();
+        } else {
+          g.fillStyle=body.band+'88';
+          for(const [cx,cy,cr] of [[-.39,-.22,.21],[.24,.24,.17],[.22,-.42,.12],[-.24,.47,.09]]){
+            g.beginPath();g.ellipse(cx*r,cy*r,cr*r,cr*r*.77,-.18,0,Math.PI*2);g.fill();
+          }
+        }
+        g.restore();
+      }
+    }
+    function space(travel,speed){
       g.fillStyle='#050813';g.fillRect(0,0,w,h);
       const glow=g.createRadialGradient(w*.65,h*.38,5,w*.65,h*.38,w*.49);
       glow.addColorStop(0,'#263353');glow.addColorStop(.45,'#101a31');glow.addColorStop(1,'#05081300');
@@ -44,26 +83,28 @@
         if(z<68){const q=project(s.x,s.y,z+4+Math.max(0,speed-CFG.speed)*.23);g.strokeStyle=s.color;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(q.x,q.y);g.stroke();}
       }
       g.globalAlpha=1;
-      // A distant limb makes lateral travel readable without a fixed horizon.
-      const px=w*.79-flightX*.16, py=h*.28-flightY*.16,r=w*.078;
-      const planet=g.createRadialGradient(px-r*.37,py-r*.48,0,px,py,r);
-      planet.addColorStop(0,'#6c5974');planet.addColorStop(.55,'#37334e');planet.addColorStop(1,'#101322');
-      g.beginPath();g.arc(px,py,r,0,7);g.fillStyle=planet;g.fill();
-      g.save();g.clip();g.strokeStyle='#7b657466';g.lineWidth=2;
-      for(let i=0;i<8;i++){g.beginPath();g.ellipse(px+Math.cos(time*.03+i)*4,py+r*(i*.21-1),r,6,-.14,0,7);g.stroke();}
-      g.restore();
+      planets(travel);
     }
+    const minerals={
+      stone:['#524c65','#acabbe','#77738a','#302d47','#3b384d'],
+      ice:['#216787','#8ef8ff','#75e0ef','#164565','#b8faff'],
+      iron:['#623c28','#f5ad68','#c48652','#382939','#dfa460'],
+      shard:['#5b586f','#aba9bc','#8d88a2','#38344c','#433d57']
+    };
     function rock(o,r){
+      const [base,rim,light,shadow,core]=minerals[o.type]||minerals.stone;
       const q=o.shape.map((s,i)=>{const a=i*2*Math.PI/o.shape.length+o.angle;return [Math.cos(a)*s*r,Math.sin(a)*s*r]});
-      poly(q,o.glow?'#d3ece7':'#524c65','#acabbe');
-      poly([q[0],q[1],q[2],[-r*.24,-r*.21],q[8]],o.glow?'#afebe1':'#77738a');
-      poly([q[3],q[4],q[5],q[6],[r*.15,r*.28]],'#302d47');
-      poly([[0,-r*.36],[r*.38,-r*.16],[r*.2,r*.13],[-r*.17,r*.01]],'#3b384d');
+      poly(q,o.glow?'#d3ece7':base,rim);
+      poly([q[0],q[1],q[2],[-r*.24,-r*.21],q[8]],o.glow?'#afebe1':light);
+      poly([q[3],q[4],q[5],q[6],[r*.15,r*.28]],shadow);
+      poly([[0,-r*.36],[r*.38,-r*.16],[r*.2,r*.13],[-r*.17,r*.01]],core);
     }
     const liveries={
       hunter:{base:'#422536',rim:'#fab287',drive:'#fc665c',wings:[[-1,.3],[-.38,-.14],[0,-.68],[.38,-.14],[1,.3],[.76,.52],[0,.34],[-.76,.52]]},
       scout:{base:'#154448',rim:'#78ffda',drive:'#36edb3',wings:[[-1,.12],[-.53,-.41],[-.21,-.12],[0,-.89],[.21,-.12],[.53,-.41],[1,.12],[.34,.51],[0,.34],[-.34,.51]]},
       raider:{base:'#442650',rim:'#e3adff',drive:'#d46fff',wings:[[-1,-.34],[-.55,-.57],[-.23,-.36],[0,-.64],[.23,-.36],[.55,-.57],[1,-.34],[1,.59],[.46,.73],[0,.48],[-.46,.73],[-1,.59]]},
+      skimmer:{base:'#164345',rim:'#65d6ff',drive:'#b0f7ff',wings:[[-1,-.44],[-.37,-.24],[0,-.70],[.37,-.24],[1,-.44],[.57,.19],[.26,.61],[0,.81],[-.26,.61],[-.57,.19]]},
+      wraith:{base:'#473615',rim:'#ffe477',drive:'#fff0b5',wings:[[-1,.32],[-.79,-.42],[-.58,-.59],[-.42,.12],[0,-.39],[.42,.12],[.58,-.59],[.79,-.42],[1,.32],[.61,.54],[0,.31],[-.61,.54]]},
       heavy:{base:'#481427',rim:'#ff506b',drive:'#ffbc68',wings:[[-1,-.12],[-.87,-.58],[-.43,-.56],[-.22,-.84],[.22,-.84],[.43,-.56],[.87,-.58],[1,-.12],[.80,.68],[.4,.59],[0,.82],[-.4,.59],[-.80,.68]]}
     };
     function fighter(r,model,back=false,glow=false){
@@ -137,7 +178,7 @@
     }
     function draw(state,alpha){
       flightX=lerp(state.px,state.x,alpha);flightY=lerp(state.py,state.y,alpha);
-      space(lerp(state.previousTravel,state.travel,alpha),state.t,state.speed);
+      space(lerp(state.previousTravel,state.travel,alpha),state.speed);
       world(state,alpha);cockpit(state);const a=aft(state);
       ctx.setTransform(ratio,0,0,ratio,0,0);ctx.imageSmoothingEnabled=false;
       ctx.drawImage(buffer,0,0,cssW,cssH);

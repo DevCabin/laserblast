@@ -19,13 +19,17 @@ Visit `http://localhost:8901`. On Windows, `py -m http.server 8901` also works i
 | Open the page | `index.html`, `style.css` | The canvas draws the world, but Launch, Fire, Boost, Brake, Pause and Sound are HTML buttons. The scripts load in dependency order. |
 | Press Start Mission | `src/main.js`: `start()`, `playing()` | Reset the game state and held input, close the overlay, and unlock audio on the user gesture. |
 | Drag to fly and hold Fire | `src/main.js`: `stickMove()`, `frame()` | The left pointer owns the stick; the fire button tracks its own pointer IDs. Cancellation, capture loss and pause clear controls so a thumb cannot get stuck. Keyboard and touch both become the same `{x, y, fire, brake, boost}` input. |
-| Shoot a rock | `src/sim.js`: `step()`, `fire()` | The simulation checks the forward ray against objects in world coordinates. The nearest eligible object takes the hit. Big rocks split into two smaller collidable rocks. |
+| Shoot a rock | `src/sim.js`: `step()`, `fire()` | The simulation checks the forward ray against objects in world coordinates. The nearest eligible object takes the hit. The rock type decides how many fragments, if any, the hit creates. |
 | Watch the fighter pass | `src/sim.js`: `moveFighter()`; `src/render.js`: `aft()` | At negative depth the fighter has passed you. The aft display reads the same entity, not a second simulated enemy. Brake slows the player so an active pursuer overshoots into the forward view. It then flies away from the center, giving you a short shooting window. |
 | See the result | `src/main.js`: `finish()` | Out of hull loses; 90 seconds surviving wins. Best score and sound preference persist in this browser only. |
 
 ### Why the rock grows
 
 The player stays facing forward and strafes in world `x` and `y`. An object’s `z` is its depth relative to the player; positive is in front. The renderer projects a point with `scale = focalLength / z` and multiplies both its offset from the player and its radius by that scale. As depth falls, it looks bigger. Moving the ship right makes the stars and targets slide left. This is a perspective trick on 2D Canvas, not a general-purpose 3D engine.
+
+### How the planets pass by
+
+In `src/render.js`, `flybys` gives each body a start and end distance. `planets(travel)` converts the ship’s interpolated travel to progress through that distance range. Progress drives position, scale, and fade. The ranges leave open sky between worlds; the ringed planet enters from the opposite side. This layer draws before rocks and ships and never creates a simulation entity. Try holding Boost on an empty stretch: the planet should pass sooner, but the mission timer still runs normally.
 
 ### Why input and rendering are separate
 
@@ -37,7 +41,9 @@ The player stays facing forward and strafes in world `x` and `y`. An object’s 
 - Set a large rock’s health or points in the simulation, not the drawing code. Predict which unit test should change before running it.
 - Try left-thumb steering and right-thumb firing together, then lift only your firing thumb. Steering should continue. Rotate or background the tab, and make sure no old press resumes.
 
-### Tuning asteroid difficulty
+### Tuning asteroid variety and difficulty
+
+Read **`ROCK_MIX` → `rock()` → `fire()` and `step()`** in `src/sim.js`. The mix schedules stone first, then ice and iron, without adding to the spawn frequency. `rock()` copies health, points, collision damage and fragment count from `ROCKS`. Stone splits in two, ice sends three smaller shards outward, and iron breaks without fragments. Shards have their own stats and never split again. The simulation owns those rules; the mineral palettes in `src/render.js` make them recognizable without affecting hitboxes.
 
 In `step()`, the spawn timer starts with a grace period, and new spawn gaps get shorter at 16 and 35 seconds. A rock can hit only when it crosses `CFG.canopyZ`. At that exact crossing the simulation interpolates both positions and checks an ellipse around the player, expanded by the rock radius. On a hit the rock is removed, so it cannot double-charge the same collision. This is independent of screen size; the canopy graphic is not the hitbox.
 
@@ -45,13 +51,13 @@ In `step()`, the spawn timer starts with a grace period, and new spawn gaps get 
 
 The speed buttons sit next to each other on the right, separate from Fire. Both use the same `bindHold()` adapter as Fire, with separate pointer sets. The keyboard equivalents are **E** and **Shift**. `step()` eases current speed toward the requested throttle; brake wins when both are held. Boost stretches star trails and speeds up depth change. Brake still triggers the overshoot; boost instead widens the gap to a pursuer. Neither changes the 90-second clock.
 
-### Four alien ship types and a shared chase
+### Six alien ship types and a shared chase
 
-Follow **`SHIPS` → `fighter()` → `moveFighter()`** in `src/sim.js`. Each ship carries its type, health, point value, and its own movement and pursuit state. The orange hunter's spawn timer is separate from `WINGS`, the schedule that places the mint scout, violet raider, and late red heavy. Once any ship crosses behind the cockpit it transitions into pursuit; tapping the brake too briefly may not give it time to overshoot. One brake hold can affect multiple pursuers, without erasing their separate states.
+Follow **`SHIPS` → `fighter()` → `moveFighter()`** in `src/sim.js`. Each ship carries its type, health, point value, and its own movement and pursuit state. The orange hunter's spawn timer is separate from `WINGS`, the schedule that places the mint scout, violet raider, cyan skimmer, gold wraith, and late red heavy. Once any ship crosses behind the cockpit it transitions into pursuit; tapping the brake too briefly may not give it time to overshoot. One brake hold can affect multiple pursuers, without erasing their separate states.
 
 In `src/render.js`, the forward and aft cameras both draw the same entities with their original color and silhouette. The aft display draws distant contacts first so nearby ones sit on top. The brake warning counts active pursuers, not ships that have already broken off and are flying away.
 
-Scouts take one hit (150 points), hunters three (350), raiders four (500), and heavies six (800). The heavies appear at 48 and 72 seconds, after the midpoint of a 90-second mission. Try changing just the heavy's health in `SHIPS`, then update the matching test and play past 45 seconds. Neither the ship schedule nor its drawing code needs to change.
+Scouts take one hit (150 points), hunters three (350), raiders four (500), and heavies six (800). Skimmers take two (250) and wraiths three (425). Skimmer movement travels mostly vertically; wraith movement sweeps horizontally. These are forward-approach paths only. Both hand off to the same pursuit and overshoot logic as the other ships. A livery in `src/render.js` assigns each model a silhouette and palette used by both cameras. The heavies appear at 48 and 72 seconds, after the midpoint of a 90-second mission. Try changing just the heavy's health in `SHIPS`, then update the matching test and play past 45 seconds. Neither the ship schedule nor its drawing code needs to change.
 
 ## How Vercel serves the game
 
@@ -68,4 +74,4 @@ Optional actual-browser smoke: with Playwright (or Playwright Core with a separa
 
 ## V1 boundaries
 
-Forward flight with bounded strafe, not free-look or six-axis flight. Four ship types, no campaign, no upgrades, no network state. Next tuning priority: the feel of rock speed, laser feedback and the readability of the aft warning on a small screen.
+Forward flight with bounded strafe, not free-look or six-axis flight. Six ship types, no campaign, no upgrades, no network state. Next tuning priority: rear-view readability. Show which pursuer is closing (rather than giving every visible contact equal weight), make hold-to-brake progress visible, and cue where the fighter reappears in the windshield. Preserve a single brake control.
