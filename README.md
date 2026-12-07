@@ -1,6 +1,6 @@
 # LASERBLAST
 
-A first-person pixel-arcade shooter in a fighter cockpit. Clear a 90-second asteroid field, split big rocks into smaller hazards, and watch the aft camera when an enemy swings around behind you. Your score and best run appear after the mission. Every alien that passes you gives chase and shows up in the aft camera. Mint-green scouts dart in fast, orange hunters are the standard threat, and violet raiders are slower and tougher. Cyan skimmers dive across the canopy; gold wraiths sweep from side to side. Red heavies arrive at 48 and 72 seconds, take six hits, and score 800 points.
+A first-person pixel-arcade shooter in a fighter cockpit. Clear a 90-second asteroid field, split big rocks into smaller hazards, and watch the aft camera when an enemy swings around behind you. Your score and best run appear after each sector. Survive and choose **Next Sector** to keep flying. Every alien that passes you gives chase and shows up in the aft camera. Mint-green scouts dart in fast, orange hunters are the standard threat, and violet raiders are slower and tougher. Cyan skimmers dive across the canopy; gold wraiths sweep from side to side. Red heavies arrive at 48 and 72 seconds, take six hits, and score 800 points.
 
 | Action | Phone (landscape recommended) | Keyboard |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ Boost makes you close on asteroids faster and puts some distance on a pursuing f
 | Jagged blue ice | One hit flings three tiny shards outward. |
 | Rust-orange iron | Four hits, no fragments. Dodge it if you’re short on time. |
 
-**Soundtrack:** “NEON GROOVE.” Music begins with Start Mission, pauses with the game, and restarts from the beginning for a new run. The Music and SFX switches are saved separately in your browser.
+**Soundtrack:** “NEON GROOVE.” Music begins with Start Mission and continues through sector clears. It loops at the end of the track, pauses when you pause, and starts over only when you begin a new run after losing your ship. The Music and SFX switches are saved separately in your browser.
 
 ## Special weapons and pickups
 

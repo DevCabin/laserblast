@@ -9,20 +9,21 @@
   const specials={missile:byId('missile'),bomb:byId('bomb')};
   const counters={missile:byId('missileCount'),bomb:byId('bombCount')};
   const requested={missile:false,bomb:false};
+  const sectorLabel=byId('sector-label');
   const overlay=byId('overlay'),title=byId('title'),copy=byId('copy'),action=byId('action');
   const keys=new Set(), firePointers=new Set(), brakePointers=new Set(), boostPointers=new Set();
   let tapBoost=false, tapBrake=false, tapFire=false, state=LaserSim.create(), phase='title', stickPointer=null, anchorX=0,anchorY=0,x=0,y=0;
-  let best=0, muted=false, musicOn=true, sound, accumulator=0, last;
+  let sector=1, best=0, muted=false, musicOn=true, sound, accumulator=0, last;
   try{best=Number(localStorage.getItem('laserblast-best'))||0;muted=localStorage.getItem('laserblast-mute')==='1';musicOn=localStorage.getItem('laserblast-music')!=='0';}catch{}
   function remember(k,v){try{localStorage.setItem(k,String(v));}catch{}}
   function soundUI(){audio.textContent=muted?'SFX off':'SFX on';audio.setAttribute('aria-pressed',String(!muted));}
   function syncMusic(){
     music.textContent=musicOn?'Music on':'Music off';
     music.setAttribute('aria-pressed',String(musicOn));
-    if(musicOn&&phase==='playing'){
+    if(musicOn&&(phase==='playing'||phase==='won')){
       // Called directly by Start/Resume/Toggle click or keyboard gesture.
       // A media error must not interrupt play or change the SFX preference.
-      soundtrack.play()?.catch(()=>{});
+      if(soundtrack.paused)soundtrack.play()?.catch(()=>{});
     }else soundtrack.pause();
   }
   function unlock(){
@@ -71,18 +72,28 @@
   function playing(){
     phase='playing';overlay.hidden=true;pause.disabled=fire.disabled=brake.disabled=boost.disabled=false;clear();specialUI();accumulator=0;last=undefined;syncMusic();
   }
-  function start(seed){state=LaserSim.create(seed);soundtrack.currentTime=0;playing();}
+  function start(seed){
+    sector=1;state=LaserSim.create(seed);soundtrack.currentTime=0;playing();
+  }
+  function nextSector(){
+    sector++;state=LaserSim.create();playing();
+  }
   function show(next,headline,message,label){
     phase=next;syncMusic();clear();accumulator=0;pause.disabled=fire.disabled=brake.disabled=boost.disabled=true;specialUI();
-    overlay.hidden=false;title.textContent=headline;copy.textContent=message;action.textContent=label;action.focus({preventScroll:true});
+    overlay.hidden=false;sectorLabel.textContent='FLIGHT SYSTEMS / SECTOR '+String(sector).padStart(2,'0');title.textContent=headline;copy.textContent=message;action.textContent=label;action.focus({preventScroll:true});
   }
   function pauseGame(){if(phase==='playing')show('paused','PAUSED','Your flight is on hold.','Resume flight');}
   function finish(){
     if(state.score>best){best=state.score;remember('laserblast-best',best);}
-    show(state.phase,state.phase==='won'?'SECTOR CLEAR':'SHIP LOST','Score '+state.score+' · Best '+best,'Fly again');
+    show(state.phase,state.phase==='won'?'SECTOR CLEAR':'SHIP LOST','Score '+state.score+' · Best '+best,state.phase==='won'?'Next Sector':'Fly again');
   }
   soundUI();specialUI();syncMusic();
-  action.addEventListener('click',()=>{unlock();if(phase==='paused')playing();else start();});
+  action.addEventListener('click',()=>{
+    unlock();
+    if(phase==='paused')playing();
+    else if(phase==='won')nextSector();
+    else start();
+  });
   pause.addEventListener('click',pauseGame);
   audio.addEventListener('click',()=>{muted=!muted;remember('laserblast-mute',+muted);soundUI();unlock();});
   music.addEventListener('click',()=>{
@@ -157,7 +168,7 @@
   }
   requestAnimationFrame(frame);
   if(new URLSearchParams(location.search).has('test'))window.__test={start,pause:pauseGame,read:()=>({
-    phase,x:state.x,y:state.y,t:state.t,score:state.score,hull:state.hull,ammo:{...state.ammo},
+    phase,sector,x:state.x,y:state.y,t:state.t,score:state.score,hull:state.hull,ammo:{...state.ammo},
     rockCount:state.entities.filter(o=>o.kind==='rock').length,aft:state.entities.some(globalThis.LaserSim.isPursuing),overshot:state.entities.some(e=>e.overshot),aftModels:state.entities.filter(globalThis.LaserSim.isPursuing).map(e=>e.model),speed:state.speed,fire:fire.dataset.held==='true',brake:brake.dataset.held==='true',boost:boost.dataset.held==='true',boosting:state.boosting
   })};
 })();

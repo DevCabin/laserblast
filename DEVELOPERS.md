@@ -22,7 +22,7 @@ Visit `http://localhost:8901`. On Windows, `py -m http.server 8901` also works i
 | Shoot a rock | `src/sim.js`: `step()`, `fire()` | The simulation checks the forward ray against objects in world coordinates. The nearest eligible object takes the hit. The rock type decides how many fragments, if any, the hit creates. |
 | Watch the fighter pass | `src/sim.js`: `moveFighter()`; `src/render.js`: `aft()` | At negative depth the fighter has passed you. The aft display reads the same entity, not a second simulated enemy. Brake slows the player so an active pursuer overshoots into the forward view. It then flies away from the center, giving you a short shooting window. |
 | Use or collect special ammo | `src/main.js`: `specialUI()`, `frame()`; `src/sim.js`: `launchOrdnance()`, `updateOrdnance()`, `updatePickups()` | A key press or button tap queues one use. The simulation spends ammo, decides hits and deposits crates. The browser only shows counts and cues. |
-| See the result | `src/main.js`: `finish()` | Out of hull loses; 90 seconds surviving wins. Best score and separate music/SFX preferences persist in this browser only. |
+| See the result | `src/main.js`: `finish()` | Out of hull loses; surviving 90 seconds clears the sector and unlocks Next Sector. The next sector starts a fresh field with the usual hull, ammo and scoring rules. Best score and separate music/SFX preferences persist in this browser only. |
 
 ### Why the rock grows
 
@@ -70,7 +70,7 @@ To tune the loop, start with `ARMORY` in `src/sim.js`: it controls starting stoc
 
 ## Background music and sound effects
 
-The `<audio id="soundtrack">` element in `index.html` loops the MP3. It uses `preload="none"` so reaching the title screen does not need the music download. Read `syncMusic()` in `src/main.js`: Start or Resume starts playback from a user gesture; leaving gameplay pauses it; only a new run resets the track to zero. A playback failure doesn't block the game.
+The `<audio id="soundtrack">` element in `index.html` loops the MP3. It uses `preload="none"` so reaching the title screen does not need the music download. Read `syncMusic()` in `src/main.js`: Start or Resume starts playback from a user gesture. Playback stays active in both the playing and sector-clear phases, so Next Sector replaces only the flight state, not the soundtrack. Pause or ship loss stops playback. Only a new run resets the track to zero; the audio element handles looping when it reaches the end. A playback failure doesn't block the game.
 
 The Music button saves `laserblast-music`; the SFX button still uses `laserblast-mute` and controls the synthesized Web Audio cues separately. To replace the soundtrack, update `audio/neon-groove.mp3` or change the HTML source and the public file list in `scripts/build.cjs` together.
 
