@@ -18,9 +18,13 @@ test('the HTML script order boots and routes independent steering, fire and thro
   }
   const context2d=new Proxy({}, {get:(o,k)=>o[k]??(()=>({addColorStop(){}}))});
   const nodes=Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],target()]));
+  const track=nodes.soundtrack;
+  Object.assign(track,{currentTime:0,paused:true,starts:0,play(){this.paused=false;this.starts++;return Promise.resolve();},pause(){this.paused=true;}});
+  const prefs={};
+  const storage={getItem:k=>prefs[k]??null,setItem:(k,v)=>{prefs[k]=v;}};
   const document=Object.assign(target(),{createElement:target,getElementById:id=>nodes[id]});
   const frame=[];
-  const env={document,devicePixelRatio:1,location:{search:'?test=1'},URLSearchParams,
+  const env={document,localStorage:storage,devicePixelRatio:1,location:{search:'?test=1'},URLSearchParams,
     requestAnimationFrame:f=>frame.push(f),addEventListener(){}};
   env.window=env;
   vm.createContext(env);
@@ -32,7 +36,13 @@ test('the HTML script order boots and routes independent steering, fire and thro
   const tick=n=>{for(let i=0;i<n;i++)frame.shift()(t+=17);};
   tick(1);
   assert.equal(env.__test.read().phase,'title');
+  assert.equal(track.paused,true);assert.equal(track.starts,0);
   nodes.action.dispatch('click');tick(2);
+  assert.equal(track.paused,false);
+  nodes.audio.dispatch('click');assert.equal(track.paused,false);assert.equal(prefs['laserblast-mute'],'1');
+  nodes.music.dispatch('click');assert.equal(track.paused,true);assert.equal(prefs['laserblast-music'],'0');
+  assert.equal(nodes.audio.textContent,'SFX off');
+  nodes.music.dispatch('click');assert.equal(track.paused,false);assert.equal(prefs['laserblast-music'],'1');
   nodes.flight.dispatch('pointerdown',input(20,110,210));
   nodes.fire.dispatch('pointerdown',input(21,550,250));tick(20);
   assert.equal(env.__test.read().score,100);
@@ -50,9 +60,12 @@ test('the HTML script order boots and routes independent steering, fire and thro
   assert.equal(env.__test.read().boost,false);
   nodes.flight.dispatch('lostpointercapture',input(20,160,185));
   const releasesAt=env.__test.read().x;tick(8);assert.equal(env.__test.read().x,releasesAt);
-  nodes.pause.dispatch('click');const pausedAt=env.__test.read().t;
+  track.currentTime=14;
+  nodes.pause.dispatch('click');assert.equal(track.paused,true);
+  const pausedAt=env.__test.read().t;
   tick(14);assert.equal(env.__test.read().t,pausedAt);
   nodes.action.dispatch('click');tick(10);assert.ok(env.__test.read().t>pausedAt);
+  assert.equal(track.paused,false);assert.equal(track.currentTime,14);
   const ammo=kind=>env.__test.read().ammo[kind];
   assert.equal(ammo('missile'),3);assert.equal(ammo('bomb'),3);
   document.dispatch('keydown',{code:'KeyM'});tick(4);
@@ -65,6 +78,6 @@ test('the HTML script order boots and routes independent steering, fire and thro
   nodes.pause.dispatch('click');assert.equal(nodes.missile.disabled,true);
   document.dispatch('keydown',{code:'KeyM'});nodes.action.dispatch('click');tick(4);
   assert.equal(ammo('missile'),2);
-  env.__test.start();tick(4);
+  env.__test.start();tick(4);assert.equal(track.currentTime,0);
   assert.equal(ammo('missile'),3);assert.equal(ammo('bomb'),3);
 });

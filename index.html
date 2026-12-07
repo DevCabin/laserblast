@@ -13,10 +13,12 @@
 </head>
 <body>
 <main id="cockpit" aria-label="Laserblast cockpit">
+  <audio id="soundtrack" src="audio/neon-groove.mp3" preload="none" loop></audio>
   <canvas id="view" aria-hidden="true"></canvas>
   <div id="flight" aria-hidden="true"><i id="stick" hidden></i></div>
   <div class="system">
-    <button id="audio" type="button" aria-pressed="false">Sound on</button>
+    <button id="audio" type="button" aria-pressed="true">SFX on</button>
+    <button id="music" type="button" aria-pressed="true">Music on</button>
     <button id="pause" type="button" disabled>Pause</button>
   </div>
   <button id="fire" type="button" aria-label="Fire laser" disabled><span>FIRE</span><small>HOLD</small></button>

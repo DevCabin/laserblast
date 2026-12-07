@@ -16,13 +16,13 @@ Visit `http://localhost:8901`. On Windows, `py -m http.server 8901` also works i
 
 | When you do this… | Read this file/function | What to watch for |
 | --- | --- | --- |
-| Open the page | `index.html`, `style.css` | The canvas draws the world, but Launch, Fire, Boost, Brake, Pause and Sound are HTML buttons. The scripts load in dependency order. |
+| Open the page | `index.html`, `style.css` | The canvas draws the world, but Launch, Fire, Boost, Brake, Pause, Music and SFX are HTML buttons. The scripts load in dependency order. |
 | Press Start Mission | `src/main.js`: `start()`, `playing()` | Reset the game state and held input, close the overlay, and unlock audio on the user gesture. |
 | Drag to fly and hold Fire | `src/main.js`: `stickMove()`, `frame()` | The left pointer owns the stick; the fire button tracks its own pointer IDs. Cancellation, capture loss and pause clear controls so a thumb cannot get stuck. Keyboard and touch both become the same `{x, y, fire, brake, boost}` input. |
 | Shoot a rock | `src/sim.js`: `step()`, `fire()` | The simulation checks the forward ray against objects in world coordinates. The nearest eligible object takes the hit. The rock type decides how many fragments, if any, the hit creates. |
 | Watch the fighter pass | `src/sim.js`: `moveFighter()`; `src/render.js`: `aft()` | At negative depth the fighter has passed you. The aft display reads the same entity, not a second simulated enemy. Brake slows the player so an active pursuer overshoots into the forward view. It then flies away from the center, giving you a short shooting window. |
 | Use or collect special ammo | `src/main.js`: `specialUI()`, `frame()`; `src/sim.js`: `launchOrdnance()`, `updateOrdnance()`, `updatePickups()` | A key press or button tap queues one use. The simulation spends ammo, decides hits and deposits crates. The browser only shows counts and cues. |
-| See the result | `src/main.js`: `finish()` | Out of hull loses; 90 seconds surviving wins. Best score and sound preference persist in this browser only. |
+| See the result | `src/main.js`: `finish()` | Out of hull loses; 90 seconds surviving wins. Best score and separate music/SFX preferences persist in this browser only. |
 
 ### Why the rock grows
 
@@ -68,10 +68,16 @@ Scouts take one hit (150 points), hunters three (350), raiders four (500), and h
 
 To tune the loop, start with `ARMORY` in `src/sim.js`: it controls starting stock, drop chance and missile damage. Try altering one value, then run the simulation tests and play a whole mission before changing anything else.
 
+## Background music and sound effects
+
+The `<audio id="soundtrack">` element in `index.html` loops the MP3. It uses `preload="none"` so reaching the title screen does not need the music download. Read `syncMusic()` in `src/main.js`: Start or Resume starts playback from a user gesture; leaving gameplay pauses it; only a new run resets the track to zero. A playback failure doesn't block the game.
+
+The Music button saves `laserblast-music`; the SFX button still uses `laserblast-mute` and controls the synthesized Web Audio cues separately. To replace the soundtrack, update `audio/neon-groove.mp3` or change the HTML source and the public file list in `scripts/build.cjs` together.
+
 ## How Vercel serves the game
 
 1. Git holds the readable source and tests. `vercel.json` tells Vercel to skip package installation and run the Node staging script.
-2. `scripts/build.cjs` rebuilds the generated `dist/` folder and copies only the six files the browser needs, including the SVG tab icon. It doesn't transform or bundle the game. The same relative script URLs work from disk, from a preview, and from a production URL.
+2. `scripts/build.cjs` rebuilds the generated `dist/` folder and copies only the files the browser needs, including the SVG tab icon. It doesn't transform or bundle the game. The same relative script URLs work from disk, from a preview, and from a production URL.
 3. The host serves `dist/index.html` at the root. When that page loads, the browser requests the stylesheet, tab icon, and three scripts. There is no backend or deployment secret. If a script or image is added later, update the public file list and its matching test.
 
 Try this diagnostic: run `node scripts/build.cjs`, then `python -m http.server 8901 --directory dist`. Open the Network tab and reload http://localhost:8901. The page and all referenced assets should return successfully. A blank page or 404 after a deployment usually points to the wrong project root, an output override, or a mismatched asset path. The Node tests check the declared output and keep the docs and tests out of the published directory.

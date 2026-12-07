@@ -11,7 +11,7 @@ A first-person pixel-arcade shooter in a fighter cockpit. Clear a 90-second aste
 | Fire a forward missile | Tap **MISSILE** | M |
 | Drop an aft bomb | Tap **BOMB** | B |
 | Pause or resume | Pause button, then Resume flight | P or Esc |
-| Sound | Sound button | Tab to Sound, then Enter |
+| Music or sound effects | **Music** and **SFX** are separate | Tab to either toggle, then Enter |
 
 Boost makes you close on asteroids faster and puts some distance on a pursuing fighter. It does not replace the brake-check. When the aft warning appears, hold **BRAKE** until the pursuers overshoot, then **FIRE** when it appears ahead. You can also strafe to dodge its shots. The field starts sparse and gets denser. Distant worlds drift past as you fly, with stretches of open sky between them. Only rocks that cross your canopy can damage the hull, and different rocks call for different moves:
 
@@ -20,6 +20,8 @@ Boost makes you close on asteroids faster and puts some distance on a pursuing f
 | Gray stone | Two hits split it into two dangerous fragments. |
 | Jagged blue ice | One hit flings three tiny shards outward. |
 | Rust-orange iron | Four hits, no fragments. Dodge it if you’re short on time. |
+
+**Soundtrack:** “NEON GROOVE.” Music begins with Start Mission, pauses with the game, and restarts from the beginning for a new run. The Music and SFX switches are saved separately in your browser.
 
 ## Special weapons and pickups
 

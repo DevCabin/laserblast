@@ -3,7 +3,7 @@ const { dirname, join, resolve } = require('node:path');
 
 // List only the files the browser needs. Docs and test fixtures stay in Git.
 const PUBLIC_FILES = Object.freeze([
-  'index.html', 'style.css', 'favicon.svg', 'src/sim.js', 'src/render.js', 'src/main.js'
+  'index.html', 'style.css', 'favicon.svg', 'src/sim.js', 'src/render.js', 'src/main.js', 'audio/neon-groove.mp3'
 ]);
 
 async function build(root = resolve(__dirname, '..')) {

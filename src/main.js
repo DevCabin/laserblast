@@ -5,16 +5,26 @@
   const {CFG,clamp}=LaserSim;
   const renderer=LaserRender.create(byId('view'));
   const flight=byId('flight'),stick=byId('stick'),fire=byId('fire'),brake=byId('brake'),boost=byId('boost'),pause=byId('pause'),audio=byId('audio');
+  const music=byId('music'),soundtrack=byId('soundtrack');
   const specials={missile:byId('missile'),bomb:byId('bomb')};
   const counters={missile:byId('missileCount'),bomb:byId('bombCount')};
   const requested={missile:false,bomb:false};
   const overlay=byId('overlay'),title=byId('title'),copy=byId('copy'),action=byId('action');
   const keys=new Set(), firePointers=new Set(), brakePointers=new Set(), boostPointers=new Set();
   let tapBoost=false, tapBrake=false, tapFire=false, state=LaserSim.create(), phase='title', stickPointer=null, anchorX=0,anchorY=0,x=0,y=0;
-  let best=0, muted=false, sound, accumulator=0, last;
-  try{best=Number(localStorage.getItem('laserblast-best'))||0;muted=localStorage.getItem('laserblast-mute')==='1';}catch{}
+  let best=0, muted=false, musicOn=true, sound, accumulator=0, last;
+  try{best=Number(localStorage.getItem('laserblast-best'))||0;muted=localStorage.getItem('laserblast-mute')==='1';musicOn=localStorage.getItem('laserblast-music')!=='0';}catch{}
   function remember(k,v){try{localStorage.setItem(k,String(v));}catch{}}
-  function soundUI(){audio.textContent=muted?'Sound off':'Sound on';audio.setAttribute('aria-pressed',String(muted));}
+  function soundUI(){audio.textContent=muted?'SFX off':'SFX on';audio.setAttribute('aria-pressed',String(!muted));}
+  function syncMusic(){
+    music.textContent=musicOn?'Music on':'Music off';
+    music.setAttribute('aria-pressed',String(musicOn));
+    if(musicOn&&phase==='playing'){
+      // Called directly by Start/Resume/Toggle click or keyboard gesture.
+      // A media error must not interrupt play or change the SFX preference.
+      soundtrack.play()?.catch(()=>{});
+    }else soundtrack.pause();
+  }
   function unlock(){
     if(muted)return;
     try{
@@ -59,11 +69,11 @@
     }
   }
   function playing(){
-    phase='playing';overlay.hidden=true;pause.disabled=fire.disabled=brake.disabled=boost.disabled=false;clear();specialUI();accumulator=0;last=undefined;
+    phase='playing';overlay.hidden=true;pause.disabled=fire.disabled=brake.disabled=boost.disabled=false;clear();specialUI();accumulator=0;last=undefined;syncMusic();
   }
-  function start(seed){state=LaserSim.create(seed);playing();}
+  function start(seed){state=LaserSim.create(seed);soundtrack.currentTime=0;playing();}
   function show(next,headline,message,label){
-    phase=next;clear();accumulator=0;pause.disabled=fire.disabled=brake.disabled=boost.disabled=true;specialUI();
+    phase=next;syncMusic();clear();accumulator=0;pause.disabled=fire.disabled=brake.disabled=boost.disabled=true;specialUI();
     overlay.hidden=false;title.textContent=headline;copy.textContent=message;action.textContent=label;action.focus({preventScroll:true});
   }
   function pauseGame(){if(phase==='playing')show('paused','PAUSED','Your flight is on hold.','Resume flight');}
@@ -71,10 +81,13 @@
     if(state.score>best){best=state.score;remember('laserblast-best',best);}
     show(state.phase,state.phase==='won'?'SECTOR CLEAR':'SHIP LOST','Score '+state.score+' · Best '+best,'Fly again');
   }
-  soundUI();specialUI();
+  soundUI();specialUI();syncMusic();
   action.addEventListener('click',()=>{unlock();if(phase==='paused')playing();else start();});
   pause.addEventListener('click',pauseGame);
   audio.addEventListener('click',()=>{muted=!muted;remember('laserblast-mute',+muted);soundUI();unlock();});
+  music.addEventListener('click',()=>{
+    musicOn=!musicOn;remember('laserblast-music',+musicOn);syncMusic();
+  });
   function stickMove(e){
     if(e.pointerId!==stickPointer)return;
     const dx=e.clientX-anchorX,dy=e.clientY-anchorY,r=Math.max(34,Math.hypot(dx,dy));
