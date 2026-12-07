@@ -87,8 +87,8 @@
     }
     const minerals={
       stone:['#524c65','#acabbe','#77738a','#302d47','#3b384d'],
-      ice:['#216787','#8ef8ff','#75e0ef','#164565','#b8faff'],
-      iron:['#623c28','#f5ad68','#c48652','#382939','#dfa460'],
+      ice:['#445669','#8195a1','#667f8b','#293849','#8a9da6'],
+      iron:['#504038','#8d7667','#796459','#332a29','#8f7460'],
       shard:['#5b586f','#aba9bc','#8d88a2','#38344c','#433d57']
     };
     function rock(o,r){
@@ -114,6 +114,15 @@
       poly([[0,-r*.55],[r*.24,r*.06],[0,r*.44],[-r*.24,r*.06]],tint);
       g.fillStyle=look.drive;g.fillRect(-r*.51,r*.31,r*.17,r*.2);g.fillRect(r*.34,r*.31,r*.17,r*.2);
     }
+    const supplyColor=kind=>kind==='missile'?'#ffe49d':'#ffad92';
+    function supply(x,y,r,kind){
+      g.save();g.translate(Math.round(x),Math.round(y));
+      poly([[0,-r],[r,0],[0,r],[-r,0]],'#14232d',supplyColor(kind));
+      g.fillStyle=supplyColor(kind);
+      if(kind==='missile'){g.fillRect(-1,-r*.46,2,r*.9);g.fillRect(-r*.34,r*.17,r*.68,2);}
+      else {g.fillRect(-r*.3,-r*.1,r*.6,r*.44);g.fillRect(0,-r*.35,2,2);}
+      g.restore();
+    }
     function world(state,alpha){
       const depths=state.entities.filter(o=>o.z>3).sort((a,b)=>b.z-a.z);
       for(const o of depths){
@@ -124,6 +133,17 @@
         g.save();g.translate(Math.round(p.x),Math.round(p.y));
         if(o.kind==='rock')rock(o,r);else fighter(r,o.model,false,o.glow>0);
         g.restore();
+      }
+      for(const o of state.ordnance){
+        if(o.kind!=='missile')continue;
+        const z=lerp(o.pz,o.z,alpha),p=project(o.x,o.y,z);
+        const r=clamp(p.scale*2.3,1.5,9);
+        poly([[p.x,p.y-r],[p.x+r*.7,p.y+r*.4],[p.x,p.y+r],[p.x-r*.7,p.y+r*.4]],'#ffe49d');
+        g.fillStyle='#f69466';g.fillRect(p.x-r*.3,p.y+r*.53,r*.6,r);
+      }
+      for(const o of state.pickups){
+        const p=project(o.x,o.y,lerp(o.pz,o.z,alpha));
+        supply(p.x,p.y,clamp(p.scale*5,4,16),o.kind);
       }
       for(const e of state.effects){
         const p=project(e.x,e.y,e.z),radius=p.scale*e.size;
@@ -149,6 +169,13 @@
         const size=clamp(240/-e.z*(e.r/8),3,Math.min(14,a.h*.36));
         g.save();g.translate(x,y);fighter(size,e.model,true,e.glow>0);g.restore();
       }
+      for(const o of state.ordnance){
+        if(o.kind!=='bomb')continue;
+        const x=a.x+a.w*.5+clamp((state.x-o.x)*1.18,-a.w*.41,a.w*.41);
+        const y=a.y+a.h*.52+clamp((o.y-state.y)*.7,-a.h*.31,a.h*.31);
+        supply(x,y,clamp(5.6-o.age*2,3,6),'bomb');
+      }
+      if(state.aftFlash>0){g.fillStyle='rgba(255,157,100,'+(state.aftFlash*1.4)+')';g.fillRect(a.x,a.y,a.w,a.h);}
       g.restore();
       return a;
     }
@@ -190,6 +217,11 @@
       const tails=state.entities.filter(globalThis.LaserSim.isPursuing).length;
       ctx.fillStyle=tails?'#ff9b80':'#a1eae7';
       ctx.fillText(state.prompt>0?'OVERSHOT · FIRE':tails?(tails>1?'AFT ×'+tails+' · BRAKE':'AFT · HOLD BRAKE'):'AFT CAM',cssW*.5,(a.y+a.h)*cssH/h+font+3);
+      if(state.pickupCue){
+        const {kind,full}=state.pickupCue;
+        ctx.fillStyle=supplyColor(kind);
+        ctx.fillText(full?kind.toUpperCase()+' STOCK FULL':'+1 '+kind.toUpperCase(),cssW*.5,cssH*.60);
+      }
       ctx.textAlign='left';
       ctx.fillStyle=state.boosting?'#f3d191':'#a1eae7';
       ctx.fillText((state.braking?'BRAKE':state.boosting?'BOOST':'SPD')+' '+Math.round(state.speed),cssW*.045,font+8);

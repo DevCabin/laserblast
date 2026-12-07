@@ -21,6 +21,7 @@ Visit `http://localhost:8901`. On Windows, `py -m http.server 8901` also works i
 | Drag to fly and hold Fire | `src/main.js`: `stickMove()`, `frame()` | The left pointer owns the stick; the fire button tracks its own pointer IDs. Cancellation, capture loss and pause clear controls so a thumb cannot get stuck. Keyboard and touch both become the same `{x, y, fire, brake, boost}` input. |
 | Shoot a rock | `src/sim.js`: `step()`, `fire()` | The simulation checks the forward ray against objects in world coordinates. The nearest eligible object takes the hit. The rock type decides how many fragments, if any, the hit creates. |
 | Watch the fighter pass | `src/sim.js`: `moveFighter()`; `src/render.js`: `aft()` | At negative depth the fighter has passed you. The aft display reads the same entity, not a second simulated enemy. Brake slows the player so an active pursuer overshoots into the forward view. It then flies away from the center, giving you a short shooting window. |
+| Use or collect special ammo | `src/main.js`: `specialUI()`, `frame()`; `src/sim.js`: `launchOrdnance()`, `updateOrdnance()`, `updatePickups()` | A key press or button tap queues one use. The simulation spends ammo, decides hits and deposits crates. The browser only shows counts and cues. |
 | See the result | `src/main.js`: `finish()` | Out of hull loses; 90 seconds surviving wins. Best score and sound preference persist in this browser only. |
 
 ### Why the rock grows
@@ -59,6 +60,14 @@ In `src/render.js`, the forward and aft cameras both draw the same entities with
 
 Scouts take one hit (150 points), hunters three (350), raiders four (500), and heavies six (800). Skimmers take two (250) and wraiths three (425). Skimmer movement travels mostly vertically; wraith movement sweeps horizontally. These are forward-approach paths only. Both hand off to the same pursuit and overshoot logic as the other ships. A livery in `src/render.js` assigns each model a silhouette and palette used by both cameras. The heavies appear at 48 and 72 seconds, after the midpoint of a 90-second mission. Try changing just the heavy's health in `SHIPS`, then update the matching test and play past 45 seconds. Neither the ship schedule nor its drawing code needs to change.
 
+### Missiles, aft bombs, and ammo drops
+
+1. **Input:** In `src/main.js`, M and B ignore key-repeat, while the touch buttons queue one use per tap. `frame()` passes each request to the next simulation step and clears it. Pause/resume clears queued input, not stock; starting a new mission calls `create()` and reloads both counts.
+2. **Combat:** `launchOrdnance()` spends one round only if there is stock. The forward missile checks the depth interval it traverses each tick so it can't skip past a valid target between frames. Both it and the laser call `hitTarget()` for health, points and rock breakup. The bomb stays in the rear camera briefly and can remove one nearby active pursuer, never a ship ahead.
+3. **Loot:** `hitTarget()` rolls for a crate only on a fighter kill ahead. It uses a separate seeded random stream so collecting gear doesn't change the asteroid sequence. `updatePickups()` checks the ship's position at the moment the crate crosses the canopy plane and updates stock, capped at nine per type. The renderer draws the crate and pickup cue; the HTML buttons show remaining stock.
+
+To tune the loop, start with `ARMORY` in `src/sim.js`: it controls starting stock, drop chance and missile damage. Try altering one value, then run the simulation tests and play a whole mission before changing anything else.
+
 ## How Vercel serves the game
 
 1. Git holds the readable source and tests. `vercel.json` tells Vercel to skip package installation and run the Node staging script.
@@ -74,4 +83,4 @@ Optional actual-browser smoke: with Playwright (or Playwright Core with a separa
 
 ## V1 boundaries
 
-Forward flight with bounded strafe, not free-look or six-axis flight. Six ship types, no campaign, no upgrades, no network state. Next tuning priority: rear-view readability. Show which pursuer is closing (rather than giving every visible contact equal weight), make hold-to-brake progress visible, and cue where the fighter reappears in the windshield. Preserve a single brake control.
+Forward flight with bounded strafe, not free-look or six-axis flight. Six ship types, no campaign, no persistent upgrades, no network state. Next tuning priority: rear-view readability. Show which pursuer is closing (rather than giving every visible contact equal weight), make hold-to-brake progress visible, and cue where the fighter reappears in the windshield. Preserve a single brake control.

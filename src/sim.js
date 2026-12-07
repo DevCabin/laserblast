@@ -2,6 +2,7 @@
 ((root) => {
   'use strict';
   const CFG = Object.freeze({ duration:90, step:1/60, speed:62, strafe:39, boundX:59, boundY:32, range:330, cooldown:.14, hull:100, enemyAt:16, brakeSpeed:20, boostSpeed:108, canopyZ:12, canopyX:9, canopyY:6 });
+  const ARMORY=Object.freeze({starting:3,cap:9,dropChance:.45,missileDamage:5,missileSpeed:460,bombTime:1.4});
   const SHIPS=Object.freeze({
     hunter:Object.freeze({r:8,hp:3,points:350,closing:29,chase:8,firstShot:1.5,interval:1.45,hit:9}),
     scout:Object.freeze({r:6,hp:1,points:150,closing:48,chase:5.1,firstShot:1.65,interval:2.4,hit:4}),
@@ -24,12 +25,13 @@
   // Readable introductions, then repeating mixes across the 90-second run.
   const ROCK_MIX=Object.freeze(['stone','ice','stone','iron','ice','stone','ice','iron','stone','stone','ice']);
   const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
-  function random(g) {
-    g.seed = (Math.imul(g.seed,1664525)+1013904223) >>> 0;
-    return g.seed/4294967296;
+  function random(g,key='seed') {
+    g[key] = (Math.imul(g[key],1664525)+1013904223) >>> 0;
+    return g[key]/4294967296;
   }
   function create(seed=2038) {
-    const g={ seed, phase:'playing', t:0, x:0, y:0, px:0, py:0, travel:0, previousTravel:0,
+    const g={ seed, lootSeed:(seed^0xa5731e9b)>>>0, ammo:{missile:ARMORY.starting,bomb:ARMORY.starting},
+      ordnance:[], pickups:[], pickupCue:null, aftFlash:0, phase:'playing', t:0, x:0, y:0, px:0, py:0, travel:0, previousTravel:0,
       timer:5.2, rockIndex:0, speed:CFG.speed, braking:false, boosting:false, prompt:0, gun:0, flash:0, hurt:0, hull:CFG.hull, score:0, entities:[], effects:[], events:[], enemy:null, nextEnemy:CFG.enemyAt, wingIndex:0 };
     rock(g,{x:0,y:0,z:205,r:14,hp:2}); // First target lines up with the reticle.
     return g;
@@ -75,12 +77,19 @@
       const onRay=!o.dead && o.z>3 && o.z<=CFG.range && Math.hypot(o.x-g.x,o.y-g.y)<o.r;
       return onRay && (!best || o.z<best.z)?o:best;
     },null);
-    if(!hit)return;
+    if(hit)hitTarget(g,hit,1);
+  }
+  function hitTarget(g,hit,amount) {
     hit.glow=.17;
-    if(--hit.hp>0)return;
+    hit.hp=Math.max(0,hit.hp-amount);
+    if(hit.hp>0)return;
     hit.dead=true;
     g.score+=hit.points;
     burst(g,hit);
+    if(hit.kind==='fighter' && hit.z>3 && random(g,'lootSeed')<ARMORY.dropChance){
+      const kind=random(g,'lootSeed')<.5?'missile':'bomb';
+      g.pickups.push({kind,x:hit.x,y:hit.y,z:Math.max(hit.z,CFG.canopyZ+1),pz:Math.max(hit.z,CFG.canopyZ+1)});
+    }
     if(hit.kind==='rock' && hit.children===2) {
       for(const side of [-1,1]) rock(g,{type:'shard',r:hit.r*.46,x:hit.x+side*hit.r*.56,
         y:hit.y+side*hit.r*.25,z:hit.z,vx:side*25,vy:side*13});
@@ -93,6 +102,57 @@
     }
   }
   const isPursuing=e=>e.kind==='fighter' && e.pass && !e.retreat;
+  function launchOrdnance(g,input) {
+    for(const kind of ['missile','bomb']){
+      if(!input[kind]||g.ammo[kind]<=0)continue;
+      g.ammo[kind]--;
+      const z=kind==='missile'?4:-8;
+      g.ordnance.push({kind,x:g.x,y:g.y,z,pz:z,age:0});
+      g.events.push(kind);
+    }
+  }
+  function updateOrdnance(g,dt) {
+    for(const o of g.ordnance){
+      o.age+=dt;o.pz=o.z;
+      if(o.kind==='missile'){
+        o.z+=(ARMORY.missileSpeed-g.speed)*dt;
+        // Check the whole interval so small fast contacts do not get skipped.
+        const hit=g.entities.reduce((best,e)=>{
+          if(e.dead||e.z<=3||e.z>CFG.range||Math.hypot(e.x-o.x,e.y-o.y)>e.r+2)return best;
+          const z0=e.pz??e.z;
+          if(o.pz>z0+3||o.z<e.z-3)return best;
+          return !best||e.z<best.z?e:best;
+        },null);
+        if(hit){hitTarget(g,hit,ARMORY.missileDamage);o.dead=true;}
+        if(o.z>CFG.range)o.dead=true;
+      } else {
+        o.z-=g.speed*.28*dt;
+        if(o.age>=.23){
+          const target=g.entities.filter(e=>!e.dead&&isPursuing(e)&&e.z<0&&
+            Math.abs(e.z-o.z)<=27&&Math.hypot(e.x-o.x,e.y-o.y)<=25)
+            .sort((a,b)=>Math.abs(a.z-o.z)-Math.abs(b.z-o.z))[0];
+          if(target){hitTarget(g,target,target.hp);g.aftFlash=.35;o.dead=true;}
+        }
+        if(o.age>=ARMORY.bombTime)o.dead=true;
+      }
+    }
+    g.ordnance=g.ordnance.filter(o=>!o.dead);
+  }
+  function updatePickups(g,dt) {
+    for(const p of g.pickups){
+      p.pz=p.z;p.z-=g.speed*dt;
+      if(p.pz>=CFG.canopyZ&&p.z<=CFG.canopyZ){
+        const t=(p.pz-CFG.canopyZ)/(p.pz-p.z);
+        if(Math.hypot(p.x-(g.px+(g.x-g.px)*t),p.y-(g.py+(g.y-g.py)*t))<=16){
+          const full=g.ammo[p.kind]>=ARMORY.cap;
+          if(!full)g.ammo[p.kind]++;
+          g.pickupCue={kind:p.kind,time:1.35,full};g.events.push('pickup');
+        }
+        p.dead=true;
+      }
+    }
+    g.pickups=g.pickups.filter(p=>!p.dead);
+  }
   function moveFighter(g,e,dt) {
     const spec=SHIPS[e.model];
     e.age+=dt;
@@ -156,11 +216,13 @@
     const throttle=g.braking?CFG.brakeSpeed:g.boosting?CFG.boostSpeed:CFG.speed;
     g.speed+=(throttle-g.speed)*Math.min(1,dt*(g.braking?10:3.5));
     g.travel+=g.speed*dt;
-    g.prompt=Math.max(0,g.prompt-dt);
+    g.prompt=Math.max(0,g.prompt-dt);g.aftFlash=Math.max(0,g.aftFlash-dt);
+    if(g.pickupCue&&(g.pickupCue.time-=dt)<=0)g.pickupCue=null;
     const limit=Math.max(1,Math.hypot(input.x||0,input.y||0));
     g.x=clamp(g.x+(input.x||0)/limit*CFG.strafe*dt,-CFG.boundX,CFG.boundX);
     g.y=clamp(g.y+(input.y||0)/limit*CFG.strafe*dt,-CFG.boundY,CFG.boundY);
     g.gun-=dt;g.flash=Math.max(0,g.flash-dt);g.hurt=Math.max(0,g.hurt-dt);
+    launchOrdnance(g,input);
     if(input.fire && g.gun<=1e-8)fire(g);
     g.timer-=dt;
     if(g.timer<=0){
@@ -187,6 +249,7 @@
       }
       if(o.z< -14)o.dead=true;
     }
+    updateOrdnance(g,dt);updatePickups(g,dt);
     if(g.enemy?.dead)g.enemy=null;
     g.entities=g.entities.filter(o=>!o.dead);
     for(const p of g.effects){p.z-=CFG.speed*.72*dt;p.age+=dt;}
@@ -194,5 +257,5 @@
     if(g.hull<=0)g.phase='lost';
     else if(CFG.duration-g.t<1e-7){g.t=CFG.duration;g.phase='won';}
   }
-  root.LaserSim={CFG,SHIPS,WINGS,ROCKS,ROCK_MIX,create,step,rock,clamp,isPursuing};
+  root.LaserSim={CFG,SHIPS,WINGS,ROCKS,ROCK_MIX,ARMORY,create,step,rock,clamp,isPursuing};
 })(typeof module==='object'?module.exports:globalThis);

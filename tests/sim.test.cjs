@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {LaserSim:{CFG,SHIPS,WINGS,ROCKS,ROCK_MIX,create,rock,step,isPursuing}}=require('../src/sim.js');
+const {LaserSim:{CFG,SHIPS,WINGS,ROCKS,ROCK_MIX,ARMORY,create,rock,step,isPursuing}}=require('../src/sim.js');
 function run(g,seconds,input={}){for(let i=0;i<Math.round(seconds/CFG.step);i++)step(g,input);}
 test('replays are deterministic, including generated rock shapes',()=>{
   const a=create(123),b=create(123);
@@ -201,4 +201,62 @@ test('the skimmer dives and the wraith sweeps horizontally before pursuing',()=>
     if(model==='skimmer')assert.ok(startY< -25&&e.y>15);
     else assert.ok(-e.side*e.x>22&&Math.abs(e.y)<10);
   }
+});
+
+function emptyFlight(){
+  const g=create();
+  g.entities=[];g.timer=Infinity;g.nextEnemy=Infinity;g.wingIndex=WINGS.length;
+  return g;
+}
+
+test('missiles start at three, cross the forward field, and stop granting shots at zero',()=>{
+  const g=emptyFlight();
+  const back=rock(g,{type:'iron',x:0,y:0,z:-8,vx:0,vy:0});
+  const offAxis=rock(g,{type:'stone',x:50,y:0,z:40,vx:0,vy:0});
+  const front=rock(g,{type:'iron',x:0,y:0,z:95,vx:0,vy:0});
+  assert.deepEqual(g.ammo,{missile:3,bomb:3});
+  step(g,{missile:true});run(g,.22);
+  assert.equal(g.ammo.missile,2);assert.equal(front.hp,0);assert.equal(back.hp,4);assert.equal(offAxis.hp,2);
+  step(g,{missile:true});step(g,{missile:true});step(g,{missile:true});
+  assert.equal(g.ammo.missile,0);assert.equal(g.ordnance.length,2);
+});
+
+test('one aft bomb takes out one active tail, leaving other tails and forward targets alone',()=>{
+  const g=emptyFlight();
+  const tail=(z,extra={})=>({kind:'fighter',model:'heavy',r:13,hp:6,points:800,x:0,y:0,age:0,fire:5,side:1,z,pass:true,retreat:false,...extra});
+  const near=tail(-18),far=tail(-30),front=tail(80,{pass:false});
+  g.entities.push(near,far,front);
+  step(g,{bomb:true});run(g,.27);
+  assert.equal(g.ammo.bomb,2);
+  assert.equal(near.dead,true);assert.notEqual(far.dead,true);assert.notEqual(front.dead,true);
+  assert.equal(g.score,800);assert.equal(g.pickups.length,0);assert.ok(g.aftFlash>0);
+});
+
+test('an untriggered bomb expires without refunding the spent stock',()=>{
+  const g=emptyFlight();
+  step(g,{bomb:true});run(g,ARMORY.bombTime+.1);
+  assert.equal(g.ammo.bomb,2);assert.equal(g.ordnance.length,0);
+});
+
+test('forward alien kills sometimes yield either ammo type; only canopy collection adds it',()=>{
+  const observations=new Set();
+  for(const seed of [0,123456,100000000,15872,2560,2038,320000000,61000000,71000000,10000,7000,1337]){
+    const g=emptyFlight();g.lootSeed=seed;
+    g.entities.push({kind:'fighter',model:'scout',r:6,hp:1,points:150,x:0,y:0,z:50,pass:false});
+    step(g,{fire:true});
+    const pickup=g.pickups[0];
+    assert.deepEqual(g.ammo,{missile:3,bomb:3});
+    observations.add(pickup?.kind??'none');
+    if(!pickup)continue;
+    run(g,.7);
+    assert.equal(g.ammo[pickup.kind],4);
+    assert.equal(g.pickups.length,0);
+  }
+  assert.deepEqual(observations,new Set(['none','bomb','missile']));
+  const miss=emptyFlight();
+  miss.pickups.push({kind:'missile',x:40,y:0,z:13});
+  run(miss,.1);assert.equal(miss.ammo.missile,3);assert.equal(miss.pickups.length,0);
+  miss.ammo.bomb=ARMORY.cap;
+  miss.pickups.push({kind:'bomb',x:0,y:0,z:13});
+  run(miss,.1);assert.equal(miss.ammo.bomb,ARMORY.cap);assert.equal(miss.pickupCue.full,true);
 });

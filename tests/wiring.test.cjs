@@ -53,4 +53,18 @@ test('the HTML script order boots and routes independent steering, fire and thro
   nodes.pause.dispatch('click');const pausedAt=env.__test.read().t;
   tick(14);assert.equal(env.__test.read().t,pausedAt);
   nodes.action.dispatch('click');tick(10);assert.ok(env.__test.read().t>pausedAt);
+  const ammo=kind=>env.__test.read().ammo[kind];
+  assert.equal(ammo('missile'),3);assert.equal(ammo('bomb'),3);
+  document.dispatch('keydown',{code:'KeyM'});tick(4);
+  document.dispatch('keydown',{code:'KeyM',repeat:true});tick(4);
+  assert.equal(ammo('missile'),2);
+  document.dispatch('keydown',{code:'KeyB'});tick(4);
+  assert.equal(ammo('bomb'),2);
+  nodes.bomb.dispatch('click',{detail:1});tick(4);
+  assert.equal(ammo('bomb'),1);
+  nodes.pause.dispatch('click');assert.equal(nodes.missile.disabled,true);
+  document.dispatch('keydown',{code:'KeyM'});nodes.action.dispatch('click');tick(4);
+  assert.equal(ammo('missile'),2);
+  env.__test.start();tick(4);
+  assert.equal(ammo('missile'),3);assert.equal(ammo('bomb'),3);
 });

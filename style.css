@@ -14,6 +14,11 @@ button:disabled{opacity:.45;cursor:default}
 .system button{min-height:36px;padding:0 9px;font-size:12px}
 .throttle{position:absolute;z-index:1;display:flex;gap:6px;right:max(4vw,env(safe-area-inset-right));bottom:max(9vh,env(safe-area-inset-bottom));transform:translateX(calc(-1 * (clamp(60px,16vh,112px) + 8px)))}
 .throttle button{min-width:54px;min-height:46px;padding:0 6px;border:1px solid #6bc7d1;border-radius:7px;color:#a6eef0;font-size:11px;font-weight:800;touch-action:none}
+.ordnance{position:absolute;z-index:1;display:flex;gap:6px;right:max(4vw,env(safe-area-inset-right));bottom:calc(max(9vh,env(safe-area-inset-bottom)) + clamp(60px,16vh,112px) + 7px)}
+.ordnance button{min-height:44px;padding:0 8px;border-radius:7px;font-size:11px;font-weight:800}
+#missile{color:#ffe49d;border-color:#af9559}
+#bomb{color:#ffad92;border-color:#a57265}
+.ordnance button:active:not(:disabled){background:#384253}
 #boost{color:#f3d191;border-color:#ba925f}
 #boost[data-held="true"]{background:#f3d191;color:#231b13}
 #brake[data-held="true"]{background:#a6eef0;color:#13232c}
@@ -29,4 +34,4 @@ h1{margin:0;color:#b2fffa;font-size:clamp(24px,8vh,56px);line-height:1.05;letter
 .controls{color:#a9c2ca;margin:6px 0 9px;font-size:11px;line-height:1.35}
 #action{padding:8px 16px;min-height:38px;background:#94f7eb;color:#072329;font-weight:800}
 #rotate{display:none;position:absolute;z-index:4;bottom:max(5px,env(safe-area-inset-bottom));width:100%;text-align:center;pointer-events:none;font-size:10px;color:#a9c2ca;margin:0}
-@media (orientation:portrait){#rotate{display:block}#fire,.throttle{bottom:12vh}}
+@media (orientation:portrait){#rotate{display:block}#fire,.throttle{bottom:12vh}.ordnance{bottom:calc(12vh + clamp(60px,16vh,112px) + 7px)}}
