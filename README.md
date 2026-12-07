@@ -23,7 +23,7 @@ Boost makes you close on asteroids faster and puts some distance on a pursuing f
 
 ## Special weapons and pickups
 
-Each mission starts with **3 missiles and 3 bombs**. Aim the reticle before firing a missile: it travels straight and can destroy most contacts in one hit, but a red heavy needs a follow-up. Drop a bomb when a pursuer is close behind. Each bomb can take out one pursuer; a bomb dropped into empty space can expire without hitting anything.
+Each mission starts with **3 missiles and 3 bombs**. A missile automatically seeks the nearest alien ahead, even off the reticle. With no alien ahead, it flies straight. A red heavy still needs a follow-up hit. Drop a bomb when a pursuer is close behind. Each bomb can take out one pursuer; a bomb dropped into empty space can expire without hitting anything.
 
 An alien destroyed ahead can leave a glowing ammo crate. Fly through it for **+1 missile or bomb**; a kill alone doesn’t reload you. Counts are on the buttons, and a fresh mission resets both to three.
 

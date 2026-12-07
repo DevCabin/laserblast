@@ -136,7 +136,7 @@
       }
       for(const o of state.ordnance){
         if(o.kind!=='missile')continue;
-        const z=lerp(o.pz,o.z,alpha),p=project(o.x,o.y,z);
+        const z=lerp(o.pz,o.z,alpha),p=project(lerp(o.px,o.x,alpha),lerp(o.py,o.y,alpha),z);
         const r=clamp(p.scale*2.3,1.5,9);
         poly([[p.x,p.y-r],[p.x+r*.7,p.y+r*.4],[p.x,p.y+r],[p.x-r*.7,p.y+r*.4]],'#ffe49d');
         g.fillStyle='#f69466';g.fillRect(p.x-r*.3,p.y+r*.53,r*.6,r);

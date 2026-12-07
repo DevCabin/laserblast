@@ -260,3 +260,30 @@ test('forward alien kills sometimes yield either ammo type; only canopy collecti
   miss.pickups.push({kind:'bomb',x:0,y:0,z:13});
   run(miss,.1);assert.equal(miss.ammo.bomb,ARMORY.cap);assert.equal(miss.pickupCue.full,true);
 });
+
+function missileTestAlien(x,z){
+  return {kind:'fighter',model:'scout',r:6,hp:1,points:150,x,y:0,z,side:1,age:0,fire:5,pass:false};
+}
+
+test('a missile seeks the nearest forward alien even off the reticle and past a rock',()=>{
+  const g=emptyFlight();
+  const behind={...missileTestAlien(0,-10),pass:true},near=missileTestAlien(41,130),far=missileTestAlien(0,210);
+  const stone=rock(g,{type:'iron',x:0,y:0,z:52,vx:0,vy:0});
+  g.entities.push(far,near,behind);
+  step(g,{missile:true});
+  assert.equal(g.ordnance[0].target,near);
+  run(g,.35);
+  assert.equal(near.dead,true);assert.equal(far.hp,1);assert.equal(behind.hp,1);assert.equal(stone.hp,4);
+});
+
+test('a missile finds another forward alien if its first target disappears',()=>{
+  const g=emptyFlight(),near=missileTestAlien(20,130),far=missileTestAlien(-40,240);
+  g.entities.push(near,far);
+  step(g,{missile:true});
+  near.dead=true;
+  step(g,{});
+  assert.equal(g.ordnance[0].target,far);
+  run(g,.60);
+  assert.equal(far.dead,true);
+  assert.equal(g.ammo.missile,2);
+});

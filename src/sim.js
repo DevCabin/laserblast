@@ -102,19 +102,55 @@
     }
   }
   const isPursuing=e=>e.kind==='fighter' && e.pass && !e.retreat;
+  const visibleAlien=e=>e.kind==='fighter'&&!e.dead&&e.z>3&&e.z<=CFG.range;
+  function nearestAlien(g){
+    let target=null,distance=Infinity;
+    for(const e of g.entities){
+      if(!visibleAlien(e))continue;
+      const next=Math.hypot(e.x-g.x,e.y-g.y,e.z);
+      if(next<distance){distance=next;target=e;}
+    }
+    return target;
+  }
+  function lockMissile(o,target){
+    o.target=target;
+    o.lockAge=0;
+    o.lockTime=clamp(target.z/ARMORY.missileSpeed,.18,.58);
+    o.origin={x:o.x,y:o.y,z:o.z};
+  }
   function launchOrdnance(g,input) {
     for(const kind of ['missile','bomb']){
       if(!input[kind]||g.ammo[kind]<=0)continue;
       g.ammo[kind]--;
       const z=kind==='missile'?4:-8;
-      g.ordnance.push({kind,x:g.x,y:g.y,z,pz:z,age:0});
+      const shot={kind,x:g.x,y:g.y,z,px:g.x,py:g.y,pz:z,age:0};
+      if(kind==='missile'){
+        const target=nearestAlien(g);
+        if(target)lockMissile(shot,target);
+      }
+      g.ordnance.push(shot);
       g.events.push(kind);
     }
   }
   function updateOrdnance(g,dt) {
     for(const o of g.ordnance){
-      o.age+=dt;o.pz=o.z;
+      o.age+=dt;o.px=o.x;o.py=o.y;o.pz=o.z;
       if(o.kind==='missile'){
+        if(o.target&&!visibleAlien(o.target)){
+          const replacement=nearestAlien(g);
+          if(replacement)lockMissile(o,replacement);
+          else o.target=null;
+        }
+        if(o.target){
+          // An arcade animation between the launch point and the selected sprite.
+          o.lockAge+=dt;
+          const t=clamp(o.lockAge/o.lockTime,0,1),bend=t*t;
+          o.x=o.origin.x+(o.target.x-o.origin.x)*bend;
+          o.y=o.origin.y+(o.target.y-o.origin.y)*bend;
+          o.z=o.origin.z+(o.target.z-o.origin.z)*t;
+          if(t===1){hitTarget(g,o.target,ARMORY.missileDamage);o.dead=true;}
+          continue;
+        }
         o.z+=(ARMORY.missileSpeed-g.speed)*dt;
         // Check the whole interval so small fast contacts do not get skipped.
         const hit=g.entities.reduce((best,e)=>{
