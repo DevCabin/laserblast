@@ -330,6 +330,11 @@
       const tag=lead?'AHEAD · FIRE':tracked&&(tracked.brakeCheck||tracked.overshot)?'AFT · PASSING':aftCount?(aftCount>1?'AFT ×'+aftCount+' · HOLD BRAKE':'AFT · HOLD BRAKE'):'AFT CAM';
       ctx.fillStyle=lead?'#a5fff0':tracked?'#ffd080':'#a1eae7';
       ctx.fillText(tag,cssW*.5,(a.y+a.h)*cssH/h+font+3);
+      if(state.t>0&&state.t<3.5){
+        ctx.globalAlpha=Math.min(1,(3.5-state.t)*1.25);
+        ctx.fillStyle='#a1eae7';ctx.fillText(state.plan.name.toUpperCase(),cssW*.5,cssH*.285);
+        ctx.globalAlpha=1;
+      }
       if(state.pickupCue){
         const {kind,full}=state.pickupCue;
         ctx.fillStyle=supplyColor(kind);

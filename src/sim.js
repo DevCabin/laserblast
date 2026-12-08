@@ -25,16 +25,45 @@
   });
   // Readable introductions, then repeating mixes across the 90-second run.
   const ROCK_MIX=Object.freeze(['stone','ice','stone','iron','ice','stone','ice','iron','stone','stone','ice']);
+  // Each row is an encounter plan, not a difficulty multiplier. A phase is
+  // [end time (seconds), rock interval]; a wing is [time, model, entry side].
+  function encounter(name,hint,rockMix,rockPace,wings,opening='stone',grace=5.2){
+    return Object.freeze({name,hint,rockMix:Object.freeze(rockMix),
+      rockPace:Object.freeze(rockPace.map(row=>Object.freeze(row))),
+      wings:Object.freeze(wings.map(row=>Object.freeze(row))),opening,grace});
+  }
+  const SECTORS=Object.freeze([
+    encounter('Outer Belt','Clear the field and watch your six.',ROCK_MIX,[[16,3.3],[35,1.45],[91,.75]],WINGS),
+    encounter('Glacier Run','Ice breaks into shards. Watch for saucers in pairs.',
+      ['ice','ice','stone','ice','ice','ice','stone'],
+      [[12,2.9],[32,1.1],[40,3.0],[61,1.3],[72,2.8],[91,1.2]],
+      [[22,'skimmer',-1],[25,'skimmer',1],[45,'skimmer',1],[48,'skimmer',-1],[60,'wraith',1],[74,'heavy',-1],[83,'scout',1]],
+      'ice',4.7),
+    encounter('Iron Wake','Pick a lane around the iron. Save a missile for the late heavies.',
+      ['iron','stone','iron','iron','stone','iron','ice'],
+      [[20,4.5],[43,2.45],[57,3.9],[75,2.7],[91,3.5]],
+      [[25,'raider',-1],[36,'wraith',1],[52,'scout',-1],[64,'heavy',1],[67,'raider',-1],[77,'heavy',-1],[84,'scout',1]],
+      'iron',7.0)
+  ]);
+  function sectorPlan(number=1){
+    const n=Number.isSafeInteger(number)&&number>0?number:1;
+    return SECTORS[(n-1)%SECTORS.length];
+  }
   const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
   function random(g,key='seed') {
     g[key] = (Math.imul(g[key],1664525)+1013904223) >>> 0;
     return g[key]/4294967296;
   }
-  function create(seed=2038) {
-    const g={ seed, lootSeed:(seed^0xa5731e9b)>>>0, ammo:{missile:ARMORY.starting,bomb:ARMORY.starting},
+  function create(seed=2038,sector=1) {
+    const plan=sectorPlan(sector);
+    const g={ seed,plan, lootSeed:(seed^0xa5731e9b)>>>0, ammo:{missile:ARMORY.starting,bomb:ARMORY.starting},
       ordnance:[], pickups:[], pickupCue:null, aftFlash:0, phase:'playing', t:0, x:0, y:0, px:0, py:0, travel:0, previousTravel:0,
-      timer:5.2, rockIndex:0, speed:CFG.speed, braking:false, boosting:false, prompt:0, gun:0, flash:0, hurt:0, hull:CFG.hull, score:0, entities:[], effects:[], events:[], enemy:null, nextEnemy:CFG.enemyAt, wingIndex:0 };
-    rock(g,{x:0,y:0,z:205,r:14,hp:2}); // First target lines up with the reticle.
+      timer:plan.grace, rockIndex:0, speed:CFG.speed, braking:false, boosting:false, prompt:0, gun:0, flash:0, hurt:0, hull:CFG.hull, score:0, entities:[], effects:[], events:[], enemy:null, nextEnemy:CFG.enemyAt, wingIndex:0 };
+    // Keep the original opening lesson exactly as it was. Later sectors put
+    // their signature rock in view immediately, with a dodge lane around iron.
+    if(plan.opening==='stone')rock(g,{x:0,y:0,z:205,r:14,hp:2});
+    if(plan.opening==='ice')rock(g,{type:'ice',x:0,y:0,z:224,vx:0,vy:0});
+    if(plan.opening==='iron')rock(g,{type:'iron',x:32,y:-4,z:240,vx:0,vy:0});
     return g;
   }
   function rock(g, fields={}) {
@@ -273,12 +302,13 @@
     if(input.fire && g.gun<=1e-8)fire(g);
     g.timer-=dt;
     if(g.timer<=0){
-      rock(g,{type:ROCK_MIX[g.rockIndex++%ROCK_MIX.length]});
-      const gap=g.t<16?3.3:g.t<35?1.45:.75;
+      const plan=g.plan;
+      rock(g,{type:plan.rockMix[g.rockIndex++%plan.rockMix.length]});
+      const gap=plan.rockPace.find(([until])=>g.t<until)[1];
       g.timer=gap+random(g)*.42;
     }
     if(g.t>=g.nextEnemy && !g.enemy){fighter(g);g.nextEnemy=g.t+25;}
-    const wave=WINGS[g.wingIndex];
+    const wave=g.plan.wings[g.wingIndex];
     if(wave&&g.t>=wave[0]){fighter(g,wave[1],wave[2]);g.wingIndex++;}
     for(const o of g.entities){
       if(o.dead)continue;
@@ -304,5 +334,5 @@
     if(g.hull<=0)g.phase='lost';
     else if(CFG.duration-g.t<1e-7){g.t=CFG.duration;g.phase='won';}
   }
-  root.LaserSim={CFG,SHIPS,WINGS,ROCKS,ROCK_MIX,ARMORY,create,step,rock,clamp,isPursuing};
+  root.LaserSim={CFG,SHIPS,WINGS,ROCKS,ROCK_MIX,ARMORY,SECTORS,sectorPlan,create,step,rock,clamp,isPursuing};
 })(typeof module==='object'?module.exports:globalThis);

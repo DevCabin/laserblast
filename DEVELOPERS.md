@@ -44,9 +44,17 @@ In `src/render.js`, `flybys` gives each body a start and end distance. `planets(
 
 ### Tuning asteroid variety and difficulty
 
-Read **`ROCK_MIX` → `rock()` → `fire()` and `step()`** in `src/sim.js`. The mix schedules stone first, then ice and iron, without adding to the spawn frequency. `rock()` copies health, points, collision damage and fragment count from `ROCKS`. Stone splits in two, ice sends three smaller shards outward, and iron breaks without fragments. Shards have their own stats and never split again. The simulation owns those rules; the mineral palettes in `src/render.js` make them recognizable without affecting hitboxes.
+Read **`ROCK_MIX` → `rock()` → `fire()` and `step()`** in `src/sim.js`. The original Outer Belt mix introduces stone, ice, then iron. Other routes choose their own mix and cadence. `rock()` copies health, points, collision damage and fragment count from `ROCKS`. Stone splits in two, ice sends three smaller shards outward, and iron breaks without fragments. Shards have their own stats and never split again. The simulation owns those rules; the mineral palettes in `src/render.js` make them recognizable without affecting hitboxes.
 
 In `step()`, the spawn timer starts with a grace period, and new spawn gaps get shorter at 16 and 35 seconds. A rock can hit only when it crosses `CFG.canopyZ`. At that exact crossing the simulation interpolates both positions and checks an ellipse around the player, expanded by the rock radius. On a hit the rock is removed, so it cannot double-charge the same collision. This is independent of screen size; the canopy graphic is not the hitbox.
+
+### Trace a sector change from button to spawn
+
+1. **Title and restart:** `start()` in `src/main.js` resets the visible sector number and calls `LaserSim.create(seed)`, which defaults to Outer Belt.
+2. **Next Sector:** `nextSector()` increments the number and calls `create(undefined, sector)`. The simulation selects a read-only plan using `sectorPlan()`. The title and clear-screen hint come from that same plan. The soundtrack stays on the same audio element and isn't reset.
+3. **During flight:** `SECTORS` in `src/sim.js` defines the opening rock, mineral order, intervals for each stretch, and enemy wing timestamps. `step()` reads `state.plan` for spawns but still uses `rock()` and `moveFighter()` for collisions and pursuit. All sectors last 90 seconds. After Iron Wake, the route list cycles back to Outer Belt.
+
+To try a tuning change, adjust one Glacier Run saucer timestamp and run the simulation tests. The rock interval rows use an exclusive end time, so keep the last phase past 90 seconds. Don't change `ROCKS` or `SHIPS` just to tune one route, since those values affect every sector.
 
 ### Two speed controls
 
@@ -58,7 +66,7 @@ Follow **`SHIPS` → `fighter()` → `moveFighter()`** in `src/sim.js`. Each shi
 
 In `src/render.js`, the forward and aft cameras both draw the same entities with their original color and silhouette. The aft display draws distant contacts first so nearby ones sit on top. The brake warning counts active pursuers, not ships that have already broken off and are flying away.
 
-Scouts take one hit (150 points), hunters three (350), raiders four (500), and heavies six (800). Skimmers take two (250) and wraiths three (425). Skimmer movement travels mostly vertically; wraith movement sweeps horizontally. These are forward-approach paths only. Both hand off to the same pursuit and overshoot logic as the other ships. The heavies appear at 48 and 72 seconds, after the midpoint of a 90-second mission. Try changing just the heavy's health in `SHIPS`, then update the matching test and play past 45 seconds. Neither the ship schedule nor its drawing code needs to change.
+Scouts take one hit (150 points), hunters three (350), raiders four (500), and heavies six (800). Skimmers take two (250) and wraiths three (425). Skimmer movement travels mostly vertically; wraith movement sweeps horizontally. These are forward-approach paths only. Both hand off to the same pursuit and overshoot logic as the other ships. In the Outer Belt, heavies appear at 48 and 72 seconds. Other encounters reserve their heavies for the second half as well. Try changing just the heavy's health in `SHIPS`, then update the matching test and play past 45 seconds. Neither the ship schedule nor its drawing code needs to change.
 
 ### How to redraw a ship without changing gameplay
 
@@ -101,4 +109,4 @@ Optional actual-browser smoke: with Playwright (or Playwright Core with a separa
 
 ## V1 boundaries
 
-Forward flight with bounded strafe, not free-look or six-axis flight. Six ship types, no campaign, no persistent upgrades, no network state. The aft handoff highlights one threat without changing the single brake control. Sector-specific encounter layouts are a separate tuning pass.
+Forward flight with bounded strafe, not free-look or six-axis flight. Six ship types, no campaign, no persistent upgrades, no network state. The aft handoff highlights one threat without changing the single brake control. Three sector encounter plans cycle while the run continues.

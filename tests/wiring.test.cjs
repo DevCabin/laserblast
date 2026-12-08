@@ -88,10 +88,12 @@ test('the HTML script order boots and routes independent steering, fire and thro
     env.LaserSim.step=originalStep;
   };
   const playbackCalls=track.starts;
+  const names=['Outer Belt','Glacier Run','Iron Wake'];
   for(const cleared of [1,2,3,4]){
     track.currentTime=cleared*75;
     endSector('won');
     assert.equal(nodes.action.textContent,'Next Sector');
+    assert.ok(nodes.copy.textContent.includes('Next: '+names[cleared%3]));
     assert.equal(track.paused,false);assert.equal(track.currentTime,cleared*75);
     if(cleared===1){
       nodes.music.dispatch('click');assert.equal(track.paused,true);
@@ -99,6 +101,7 @@ test('the HTML script order boots and routes independent steering, fire and thro
     }
     nodes.action.dispatch('click');tick(4);
     assert.equal(env.__test.read().sector,cleared+1);
+    assert.equal(env.__test.read().sectorName,names[cleared%3]);
     assert.equal(track.currentTime,cleared*75);assert.equal(track.paused,false);
   }
   assert.equal(track.starts,playbackCalls+1); // Only clicking Music on restarted playback.
@@ -107,5 +110,6 @@ test('the HTML script order boots and routes independent steering, fire and thro
   assert.equal(nodes.action.textContent,'Fly again');
   nodes.action.dispatch('click');tick(4);
   assert.equal(env.__test.read().sector,1);
+  assert.equal(env.__test.read().sectorName,'Outer Belt');
   assert.equal(track.currentTime,0);assert.equal(track.paused,false);
 });

@@ -341,3 +341,50 @@ test('a missile finds another forward alien if its first target disappears',()=>
   assert.equal(far.dead,true);
   assert.equal(g.ammo.missile,2);
 });
+
+test('sector plans preserve the first run and cycle through two different openings',()=>{
+  const legacy=create(2038),outer=create(2038,1),ice=create(2038,2),iron=create(2038,3),loop=create(2038,4);
+  assert.deepEqual(legacy,outer);
+  assert.deepEqual(loop,outer);
+  assert.deepEqual([outer.plan.name,ice.plan.name,iron.plan.name],['Outer Belt','Glacier Run','Iron Wake']);
+  assert.deepEqual([outer,ice,iron].map(g=>g.entities[0].type),['stone','ice','iron']);
+  run(iron,4.8);
+  assert.equal(iron.hull,CFG.hull); // First iron is visible but not a mandatory center hit.
+});
+
+test('Glacier Run launches paired saucers while Iron Wake saves its heavies for late',()=>{
+  function encounters(sector){
+    const g=create(2038,sector),rocks=[],wings=[];
+    for(let i=0;i<5400;i++){
+      const before=new Set(g.entities),past=g.t;
+      step(g,{x:g.x<0?-1:1});
+      for(const o of g.entities){
+        if(before.has(o))continue;
+        if(o.kind==='rock')rocks.push(o.type);
+        else if(o.model!=='hunter')wings.push([Math.round(past),o.model,o.side]);
+      }
+      // Observe the full spawn schedule independent of whether this idle pilot survives.
+      g.hull=CFG.hull;if(g.phase==='lost')g.phase='playing';
+    }
+    return {rocks,wings};
+  }
+  const ice=encounters(2),iron=encounters(3);
+  assert.deepEqual(ice.wings.filter(([,type])=>type==='skimmer'),[[22,'skimmer',-1],[25,'skimmer',1],[45,'skimmer',1],[48,'skimmer',-1]]);
+  assert.deepEqual(iron.wings.filter(([,type])=>type==='heavy'),[[64,'heavy',1],[77,'heavy',-1]]);
+  assert.ok(ice.rocks.filter(kind=>kind==='ice').length>ice.rocks.length/2);
+  assert.ok(iron.rocks.filter(kind=>kind==='iron').length>iron.rocks.length/2);
+  assert.ok(iron.rocks.length<ice.rocks.length*.65);
+});
+
+test('a fixed input trace can clear each new sector at the original 90-second boundary',()=>{
+  for(const sector of [2,3]){
+    const g=create(2038,sector);
+    for(let i=0;i<5400&&g.phase==='playing';i++){
+      const t=i*CFG.step,pursued=g.entities.some(isPursuing);
+      step(g,{x:t<1?0:Math.cos(t*.86+1),y:t<1?0:Math.sin(t*1.06),fire:true,brake:pursued&&t%4.5<.85});
+    }
+    assert.equal(g.phase,'won',g.plan.name);
+    assert.equal(g.t,90);
+    assert.ok(g.hull>0&&g.score>0);
+  }
+});

@@ -23,6 +23,14 @@ Boost makes you close on asteroids faster and puts some distance on a pursuing f
 
 **Soundtrack:** “NEON GROOVE.” Music begins with Start Mission and continues through sector clears. It loops at the end of the track, pauses when you pause, and starts over only when you begin a new run after losing your ship. The Music and SFX switches are saved separately in your browser.
 
+## Sector encounters
+
+- **01 · Outer Belt:** The original opening. Learn to split stone, watch your aft camera, and look for red heavies in the second half.
+- **02 · Glacier Run:** Quick patches of breakable ice leave clouds of shards. Two pairs of saucers approach from alternating sides.
+- **03 · Iron Wake:** Fewer rocks, more four-hit iron. Pick a dodge lane early and save a missile for the heavy ships late in the sector.
+
+The three routes repeat if you keep surviving. The timer stays at 90 seconds, and the music plays through sector clears.
+
 ## Special weapons and pickups
 
 Each mission starts with **3 missiles and 3 bombs**. A missile automatically seeks the nearest alien ahead, even off the reticle. With no alien ahead, it flies straight. A red heavy still needs a follow-up hit. Drop a bomb when a pursuer is close behind. Each bomb can take out one pursuer; a bomb dropped into empty space can expire without hitting anything.

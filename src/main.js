@@ -76,16 +76,19 @@
     sector=1;state=LaserSim.create(seed);soundtrack.currentTime=0;playing();
   }
   function nextSector(){
-    sector++;state=LaserSim.create();playing();
+    sector++;state=LaserSim.create(undefined,sector);playing();
   }
   function show(next,headline,message,label){
     phase=next;syncMusic();clear();accumulator=0;pause.disabled=fire.disabled=brake.disabled=boost.disabled=true;specialUI();
-    overlay.hidden=false;sectorLabel.textContent='FLIGHT SYSTEMS / SECTOR '+String(sector).padStart(2,'0');title.textContent=headline;copy.textContent=message;action.textContent=label;action.focus({preventScroll:true});
+    overlay.hidden=false;sectorLabel.textContent='SECTOR '+String(sector).padStart(2,'0')+' / '+state.plan.name.toUpperCase();title.textContent=headline;copy.textContent=message;action.textContent=label;action.focus({preventScroll:true});
   }
   function pauseGame(){if(phase==='playing')show('paused','PAUSED','Your flight is on hold.','Resume flight');}
   function finish(){
     if(state.score>best){best=state.score;remember('laserblast-best',best);}
-    show(state.phase,state.phase==='won'?'SECTOR CLEAR':'SHIP LOST','Score '+state.score+' · Best '+best,state.phase==='won'?'Next Sector':'Fly again');
+    const cleared=state.phase==='won',next=LaserSim.sectorPlan(sector+1);
+    const score='Score '+state.score+' · Best '+best;
+    show(state.phase,cleared?'SECTOR CLEAR':'SHIP LOST',
+      cleared?score+' · Next: '+next.name+'. '+next.hint:score,cleared?'Next Sector':'Fly again');
   }
   soundUI();specialUI();syncMusic();
   action.addEventListener('click',()=>{
@@ -168,7 +171,7 @@
   }
   requestAnimationFrame(frame);
   if(new URLSearchParams(location.search).has('test'))window.__test={start,pause:pauseGame,read:()=>({
-    phase,sector,x:state.x,y:state.y,t:state.t,score:state.score,hull:state.hull,ammo:{...state.ammo},
+    phase,sector,sectorName:state.plan.name,x:state.x,y:state.y,t:state.t,score:state.score,hull:state.hull,ammo:{...state.ammo},
     rockCount:state.entities.filter(o=>o.kind==='rock').length,aft:state.entities.some(globalThis.LaserSim.isPursuing),overshot:state.entities.some(e=>e.overshot),aftModels:state.entities.filter(globalThis.LaserSim.isPursuing).map(e=>e.model),speed:state.speed,fire:fire.dataset.held==='true',brake:brake.dataset.held==='true',boost:boost.dataset.held==='true',boosting:state.boosting
   })};
 })();
