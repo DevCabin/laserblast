@@ -58,7 +58,13 @@ Follow **`SHIPS` → `fighter()` → `moveFighter()`** in `src/sim.js`. Each shi
 
 In `src/render.js`, the forward and aft cameras both draw the same entities with their original color and silhouette. The aft display draws distant contacts first so nearby ones sit on top. The brake warning counts active pursuers, not ships that have already broken off and are flying away.
 
-Scouts take one hit (150 points), hunters three (350), raiders four (500), and heavies six (800). Skimmers take two (250) and wraiths three (425). Skimmer movement travels mostly vertically; wraith movement sweeps horizontally. These are forward-approach paths only. Both hand off to the same pursuit and overshoot logic as the other ships. A livery in `src/render.js` assigns each model a silhouette and palette used by both cameras. The heavies appear at 48 and 72 seconds, after the midpoint of a 90-second mission. Try changing just the heavy's health in `SHIPS`, then update the matching test and play past 45 seconds. Neither the ship schedule nor its drawing code needs to change.
+Scouts take one hit (150 points), hunters three (350), raiders four (500), and heavies six (800). Skimmers take two (250) and wraiths three (425). Skimmer movement travels mostly vertically; wraith movement sweeps horizontally. These are forward-approach paths only. Both hand off to the same pursuit and overshoot logic as the other ships. The heavies appear at 48 and 72 seconds, after the midpoint of a 90-second mission. Try changing just the heavy's health in `SHIPS`, then update the matching test and play past 45 seconds. Neither the ship schedule nor its drawing code needs to change.
+
+### How to redraw a ship without changing gameplay
+
+In `src/render.js`, `world()` projects a fighter into the windshield and `aft()` sizes the same fighter in the rear window. Both call `fighter(radius, model, hit)`. Its coordinates are relative to the radius: a point at `[.9, 0]` lands nine pixels to the right of center when the radius is ten. Draw the outer hull first, then add decks, cockpit glass or wing pods. At small sizes the lamp details disappear, so the main hull must carry the identity: saucer, wedge, swept wings, cross-wings, split hull or capital ship. A hit turns the outline white in either camera.
+
+To try a cosmetic change, adjust the skimmer's dome or one color in `fleet`. Don't change `r` in `SHIPS` just to make the drawing bigger: it affects the simulation. The renderer regression test checks all six silhouettes in both camera paths and tests their hit flash.
 
 ### Missiles, aft bombs, and ammo drops
 

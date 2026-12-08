@@ -1,6 +1,6 @@
 # LASERBLAST
 
-A first-person pixel-arcade shooter in a fighter cockpit. Clear a 90-second asteroid field, split big rocks into smaller hazards, and watch the aft camera when an enemy swings around behind you. Your score and best run appear after each sector. Survive and choose **Next Sector** to keep flying. Every alien that passes you gives chase and shows up in the aft camera. Mint-green scouts dart in fast, orange hunters are the standard threat, and violet raiders are slower and tougher. Cyan skimmers dive across the canopy; gold wraiths sweep from side to side. Red heavies arrive at 48 and 72 seconds, take six hits, and score 800 points.
+A first-person pixel-arcade shooter in a fighter cockpit. Clear a 90-second asteroid field, split big rocks into smaller hazards, and watch the aft camera when an enemy swings around behind you. Your score and best run appear after each sector. Survive and choose **Next Sector** to keep flying. Every alien that passes you gives chase and shows up in the aft camera. The alien fleet includes mint wedge scouts, orange swept-wing hunters, violet cross-wing raiders, cyan flying saucers, and gold twin-hull wraiths. The biggest threat is a red capital ship that arrives at 48 and 72 seconds, takes six hits, and scores 800 points.
 
 | Action | Phone (landscape recommended) | Keyboard |
 | --- | --- | --- |

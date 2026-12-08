@@ -99,20 +99,87 @@
       poly([q[3],q[4],q[5],q[6],[r*.15,r*.28]],shadow);
       poly([[0,-r*.36],[r*.38,-r*.16],[r*.2,r*.13],[-r*.17,r*.01]],core);
     }
-    const liveries={
-      hunter:{base:'#422536',rim:'#fab287',drive:'#fc665c',wings:[[-1,.3],[-.38,-.14],[0,-.68],[.38,-.14],[1,.3],[.76,.52],[0,.34],[-.76,.52]]},
-      scout:{base:'#154448',rim:'#78ffda',drive:'#36edb3',wings:[[-1,.12],[-.53,-.41],[-.21,-.12],[0,-.89],[.21,-.12],[.53,-.41],[1,.12],[.34,.51],[0,.34],[-.34,.51]]},
-      raider:{base:'#442650',rim:'#e3adff',drive:'#d46fff',wings:[[-1,-.34],[-.55,-.57],[-.23,-.36],[0,-.64],[.23,-.36],[.55,-.57],[1,-.34],[1,.59],[.46,.73],[0,.48],[-.46,.73],[-1,.59]]},
-      skimmer:{base:'#164345',rim:'#65d6ff',drive:'#b0f7ff',wings:[[-1,-.44],[-.37,-.24],[0,-.70],[.37,-.24],[1,-.44],[.57,.19],[.26,.61],[0,.81],[-.26,.61],[-.57,.19]]},
-      wraith:{base:'#473615',rim:'#ffe477',drive:'#fff0b5',wings:[[-1,.32],[-.79,-.42],[-.58,-.59],[-.42,.12],[0,-.39],[.42,.12],[.58,-.59],[.79,-.42],[1,.32],[.61,.54],[0,.31],[-.61,.54]]},
-      heavy:{base:'#481427',rim:'#ff506b',drive:'#ffbc68',wings:[[-1,-.12],[-.87,-.58],[-.43,-.56],[-.22,-.84],[.22,-.84],[.43,-.56],[.87,-.58],[1,-.12],[.80,.68],[.4,.59],[0,.82],[-.4,.59],[-.80,.68]]}
+    // Palette order: hull, shadow, armor, outline, canopy, lamps.
+    const fleet={
+      scout:['#216863','#102f37','#51988e','#8be8d0','#b7fff7','#53ffd5'],
+      hunter:['#814437','#3d2933','#bb7261','#ffc39c','#a6ebfb','#ff884e'],
+      raider:['#593b79','#281d45','#8266a5','#e6b9ff','#cff2ff','#b68cff'],
+      skimmer:['#2b5c7c','#142b4a','#498eaf','#93e7ff','#c5f5ff','#75eaff'],
+      wraith:['#766248','#3c302d','#a48b60','#ffe1a0','#d4f6f0','#ffe07d'],
+      heavy:['#793c50','#3d2133','#a9606e','#ff8092','#c2e9f2','#ffb46f']
     };
-    function fighter(r,model,back=false,glow=false){
-      const look=liveries[model]||liveries.hunter;
-      const tint=glow?'#ffffff':back&&model==='hunter'?'#ff966d':look.rim;
-      poly(look.wings.map(([x,y])=>[x*r,y*r]),look.base,tint);
-      poly([[0,-r*.55],[r*.24,r*.06],[0,r*.44],[-r*.24,r*.06]],tint);
-      g.fillStyle=look.drive;g.fillRect(-r*.51,r*.31,r*.17,r*.2);g.fillRect(r*.34,r*.31,r*.17,r*.2);
+    function fighter(r,model,hit=false){
+      const [hull,shade,plate,rim,glass,light]=fleet[model]||fleet.hunter;
+      const edge=hit?'#ffffff':rim, detail=r>=7;
+      const path=(pts,fill,stroke)=>poly(pts.map(([x,y])=>[x*r,y*r]),fill,stroke);
+      const oval=(x,y,rx,ry,fill,stroke)=>{
+        g.beginPath();g.ellipse(x*r,y*r,rx*r,ry*r,0,0,Math.PI*2);
+        g.fillStyle=fill;g.fill();if(stroke){g.strokeStyle=stroke;g.stroke();}
+      };
+      const mirrored=(pts,fill,stroke)=>{
+        for(const side of [-1,1])path(pts.map(([x,y])=>[x*side,y]),fill,stroke);
+      };
+      const lamps=(points)=>{
+        if(!detail)return;
+        for(const [x,y,s=.10] of points){
+          g.fillStyle=light;g.fillRect((x-s/2)*r,(y-.038)*r,s*r,Math.max(1,.076*r));
+        }
+      };
+      const canopy=(top,bottom,width)=>{
+        path([[0,top],[width,(top+bottom)*.5],[width*.57,bottom],[-width*.57,bottom],[-width,(top+bottom)*.5]],hit?'#fff':glass);
+      };
+
+      if(model==='skimmer'){
+        // A saucer has an actual curved hull and dome, not a faceted fighter.
+        oval(0,.15,.96,.38,shade,edge);
+        oval(0,-.02,.96,.31,hull,edge);
+        oval(0,-.22,.38,.26,detail?plate:glass,edge);
+        if(detail)oval(-.08,-.29,.19,.10,glass);
+        lamps([[-.68,.16],[-.45,.24],[0,.29],[.45,.24],[.68,.16]]);
+      } else if(model==='scout'){
+        // A compact wedge interceptor with a cut-back trailing edge and two nacelles.
+        path([[0,-.88],[.91,.47],[.57,.62],[.24,.39],[0,.55],[-.24,.39],[-.57,.62],[-.91,.47]],hull,edge);
+        mirrored([[.17,-.16],[.70,.47],[.56,.51],[.19,.31]],shade);
+        path([[0,-.82],[.18,.20],[.09,.47],[-.09,.47],[-.18,.20]],plate);
+        canopy(-.32,.11,.14);
+        lamps([[-.50,.46,.14],[.50,.46,.14]]);
+      } else if(model==='raider'){
+        // Four swept wings and four tip pods give it a readable cross-wing profile.
+        mirrored([[.09,-.11],[.77,-.71],[.92,-.65],[.74,-.32],[.17,.22]],hull,edge);
+        mirrored([[.11,.07],[.74,.38],[.91,.70],[.73,.74],[.12,.43]],hull,edge);
+        mirrored([[.69,-.73],[.88,-.79],[.98,-.59],[.79,-.52]],plate,edge);
+        mirrored([[.72,.58],[.91,.53],[.98,.75],[.78,.80]],plate,edge);
+        path([[0,-.52],[.19,-.20],[.22,.37],[.10,.63],[-.10,.63],[-.22,.37],[-.19,-.20]],shade,edge);
+        canopy(-.32,.23,.15);
+        lamps([[-.86,-.65],[.86,-.65],[-.86,.67],[.86,.67]]);
+      } else if(model==='wraith'){
+        // Long split nose, twin bridged hulls, and inner gaps instead of one filled blob.
+        mirrored([[.19,-.79],[.43,-.69],[.50,-.29],[.85,-.27],[.96,-.06],[.84,.50],[.54,.55],[.33,.28],[.20,.40]],hull,edge);
+        path([[-.55,-.07],[.55,-.07],[.49,.22],[-.49,.22]],shade);
+        mirrored([[.23,-.64],[.35,-.51],[.38,-.14],[.25,-.10]],glass);
+        mirrored([[.52,-.12],[.83,-.08],[.73,.37],[.58,.40]],plate);
+        lamps([[-.69,.36,.15],[.69,.36,.15]]);
+      } else if(model==='heavy'){
+        // The big red contact is a capital ship: pointed keel, stepped bridge, rows of windows.
+        path([[0,-.89],[.91,.35],[.84,.61],[.57,.71],[-.57,.71],[-.84,.61],[-.91,.35]],hull,edge);
+        path([[0,-.84],[.17,.43],[.84,.59],[.56,.70],[-.56,.70],[-.84,.59],[-.15,.43]],shade);
+        path([[0,-.45],[.35,.29],[.27,.47],[-.27,.47],[-.35,.29]],plate);
+        path([[-.24,.20],[-.13,.01],[.13,.01],[.24,.20],[.18,.30],[-.18,.30]],shade,edge);
+        lamps([[-.44,.49],[-.29,.53],[-.11,.56],[.11,.56],[.29,.53],[.44,.49]]);
+        if(detail){
+          mirrored([[.37,.19],[.52,.31],[.57,.42],[.35,.37]],plate);
+          mirrored([[.19,.04],[.26,.10],[.24,.17],[.17,.10]],plate);
+          g.fillStyle=glass;g.fillRect(-.13*r,.13*r,.26*r,Math.max(1,.07*r));
+        }
+      } else {
+        // The common hunter is a swept-wing fighter: longer nose, side intakes, twin pods.
+        path([[0,-.89],[.21,-.31],[.95,.28],[.94,.47],[.52,.40],[.32,.65],[.14,.55],[-.14,.55],[-.32,.65],[-.52,.40],[-.94,.47],[-.95,.28],[-.21,-.31]],hull,edge);
+        mirrored([[.20,-.20],[.76,.26],[.48,.25],[.24,.43]],plate);
+        mirrored([[.20,.04],[.38,.23],[.30,.51],[.21,.48]],shade);
+        path([[0,-.83],[.21,.08],[.12,.56],[-.12,.56],[-.21,.08]],shade);
+        canopy(-.43,.16,.15);
+        lamps([[-.33,.49,.12],[.33,.49,.12]]);
+      }
     }
     const supplyColor=kind=>kind==='missile'?'#ffe49d':'#ffad92';
     function supply(x,y,r,kind){
@@ -131,7 +198,7 @@
         const p=project(lerp(o.px,o.x,alpha),lerp(o.py,o.y,alpha),z),r=p.scale*o.r;
         if(p.x+r<0||p.x-r>w||p.y+r<0||p.y-r>h)continue;
         g.save();g.translate(Math.round(p.x),Math.round(p.y));
-        if(o.kind==='rock')rock(o,r);else fighter(r,o.model,false,o.glow>0);
+        if(o.kind==='rock')rock(o,r);else fighter(r,o.model,o.glow>0);
         g.restore();
       }
       for(const o of state.ordnance){
@@ -167,7 +234,7 @@
         const x=a.x+a.w*.5+clamp((state.x-e.x)*1.18,-a.w*.41,a.w*.41);
         const y=a.y+a.h*.52+clamp((e.y-state.y)*.7,-a.h*.31,a.h*.31);
         const size=clamp(240/-e.z*(e.r/8),3,Math.min(14,a.h*.36));
-        g.save();g.translate(x,y);fighter(size,e.model,true,e.glow>0);g.restore();
+        g.save();g.translate(x,y);fighter(size,e.model,e.glow>0);g.restore();
       }
       for(const o of state.ordnance){
         if(o.kind!=='bomb')continue;
