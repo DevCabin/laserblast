@@ -3,6 +3,7 @@
   'use strict';
   const CFG = Object.freeze({ duration:90, step:1/60, speed:62, strafe:39, boundX:59, boundY:32, range:330, cooldown:.14, hull:100, enemyAt:16, brakeSpeed:20, boostSpeed:108, canopyZ:12, canopyX:9, canopyY:6 });
   const ARMORY=Object.freeze({starting:3,cap:9,dropChance:.45,missileDamage:5,missileSpeed:460,bombTime:1.4});
+  const HEAVY_WARNING=.65,SKIMMER_SLIDE=.44,SKIMMER_APEX=Math.PI/(2*1.04);
   const SHIPS=Object.freeze({
     hunter:Object.freeze({r:8,hp:3,points:350,closing:29,chase:8,firstShot:1.5,interval:1.45,hit:9}),
     scout:Object.freeze({r:6,hp:1,points:150,closing:48,chase:5.1,firstShot:1.65,interval:2.4,hit:4}),
@@ -55,7 +56,7 @@
   function fighter(g,model='hunter',side=1) {
     const spec=SHIPS[model];
     const e={kind:'fighter',model,side,x:clamp(g.x+20*side,-66,66),y:g.y+(model==='skimmer'?-30:7),z:230,
-      r:spec.r,hp:spec.hp,points:spec.points,age:0,fire:0,pass:false,retreat:false};
+      r:spec.r,hp:spec.hp,points:spec.points,age:0,fire:0,charge:0,pass:false,retreat:false};
     e.px=e.x;e.py=e.y;e.pz=e.z;
     if(model==='hunter')g.enemy=e;
     g.entities.push(e);
@@ -84,6 +85,7 @@
     hit.hp=Math.max(0,hit.hp-amount);
     if(hit.hp>0)return;
     hit.dead=true;
+    if(hit.kind==='fighter')hit.charge=0;
     g.score+=hit.points;
     burst(g,hit);
     if(hit.kind==='fighter' && hit.z>3 && random(g,'lootSeed')<ARMORY.dropChance){
@@ -192,6 +194,7 @@
   function moveFighter(g,e,dt) {
     const spec=SHIPS[e.model];
     e.age+=dt;
+    e.charge=0;
     if(e.overshot){
       e.z+=dt*35; // It is crossing ahead and pulling away.
       if(e.age>1.1)e.x+=e.exitSide*dt*15;
@@ -202,9 +205,14 @@
       const scout=e.model==='scout',hunter=e.model==='hunter';
       const nextX=g.x+(hunter?0:e.side*(scout?15:11))+Math.sin(e.age*(scout?4:1.6))*(hunter?24:scout?16:12);
       if(e.model==='skimmer'){
-        // A pronounced high-to-low dive, then a short upward pull.
-        e.x+=(g.x+e.side*(17-e.age*5)-e.x)*dt*2.5;
-        e.y+=(g.y-30+57*Math.sin(Math.min(Math.PI,e.age*1.04))-e.y)*dt*4;
+        // Slide out at the entry altitude, then catch up to the original dive arc.
+        const setUp=Math.sin(clamp(e.age/SKIMMER_SLIDE,0,1)*Math.PI/2);
+        const release=1-clamp((e.age-SKIMMER_SLIDE)/.62,0,1);
+        const diveAge=e.age<SKIMMER_APEX
+          ?SKIMMER_APEX*clamp((e.age-SKIMMER_SLIDE)/(SKIMMER_APEX-SKIMMER_SLIDE),0,1)
+          :e.age;
+        e.x+=(g.x+e.side*(17-e.age*5+(3+23*setUp)*release)-e.x)*dt*2.5;
+        e.y+=(g.y-30+57*Math.sin(Math.min(Math.PI,diveAge*1.04))-e.y)*dt*4;
       } else if(e.model==='wraith'){
         // Sweep across the windshield twice; a broader rhythm than the scout's darting.
         e.x+=(g.x+e.side*39*Math.cos(e.age*2.3)-e.x)*dt*4.5;
@@ -239,6 +247,9 @@
       e.fire=spec.interval;
       if(Math.hypot(e.x-g.x,e.y-g.y)<17) damage(g,spec.hit);
       else g.events.push('miss');
+    }else if(!pullAway&&e.model==='heavy'&&e.fire<HEAVY_WARNING){
+      // Display the existing shot countdown without changing its timing.
+      e.charge=1-e.fire/HEAVY_WARNING;
     }
     if(e.z< -132)e.dead=true;
   }

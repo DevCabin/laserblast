@@ -1,12 +1,13 @@
 /* World depth first, glass and cockpit second, crisp instrument labels last. */
 (() => {
   'use strict';
-  const {CFG,clamp}=LaserSim;
+  const {CFG,clamp,isPursuing}=LaserSim;
   const lerp=(a,b,t)=>a+(b-a)*t;
   function create(canvas) {
     const ctx=canvas.getContext('2d'), buffer=document.createElement('canvas');
     const g=buffer.getContext('2d');
     let w,h,d,cssW,cssH,ratio,flightX,flightY;
+    let trackedRun=null,trackedShip=null;
     const stars=Array.from({length:200},(_,i)=>({
       x:Math.sin(i*115.71+5)*Math.cos(i*3.8)*225,
       y:Math.cos(i*43.17)*Math.sin(i*2.6+1)*154,
@@ -108,7 +109,7 @@
       wraith:['#766248','#3c302d','#a48b60','#ffe1a0','#d4f6f0','#ffe07d'],
       heavy:['#793c50','#3d2133','#a9606e','#ff8092','#c2e9f2','#ffb46f']
     };
-    function fighter(r,model,hit=false){
+    function fighter(r,model,hit=false,charge=0){
       const [hull,shade,plate,rim,glass,light]=fleet[model]||fleet.hunter;
       const edge=hit?'#ffffff':rim, detail=r>=7;
       const path=(pts,fill,stroke)=>poly(pts.map(([x,y])=>[x*r,y*r]),fill,stroke);
@@ -166,6 +167,17 @@
         path([[0,-.45],[.35,.29],[.27,.47],[-.27,.47],[-.35,.29]],plate);
         path([[-.24,.20],[-.13,.01],[.13,.01],[.24,.20],[.18,.30],[-.18,.30]],shade,edge);
         lamps([[-.44,.49],[-.29,.53],[-.11,.56],[.11,.56],[.29,.53],[.44,.49]]);
+        if(charge>0){
+          // Warm warning lights stand out at aft-camera size without replacing the hit outline.
+          g.save();
+          g.fillStyle='#fff1bc';
+          for(const x of [-.41,-.21,0,.21,.41]){
+            g.globalAlpha=.58+.42*charge;
+            const size=Math.max(1.05,r*(.10+.095*charge));
+            g.fillRect(x*r-size*.5,r*.50-size*.5,size,size);
+          }
+          g.restore();
+        }
         if(detail){
           mirrored([[.37,.19],[.52,.31],[.57,.42],[.35,.37]],plate);
           mirrored([[.19,.04],[.26,.10],[.24,.17],[.17,.10]],plate);
@@ -190,7 +202,8 @@
       else {g.fillRect(-r*.3,-r*.1,r*.6,r*.44);g.fillRect(0,-r*.35,2,2);}
       g.restore();
     }
-    function world(state,alpha){
+    function world(state,alpha,tracked){
+      let lead=null;
       const depths=state.entities.filter(o=>o.z>3).sort((a,b)=>b.z-a.z);
       for(const o of depths){
         const z=lerp(o.pz,o.z,alpha);
@@ -198,7 +211,9 @@
         const p=project(lerp(o.px,o.x,alpha),lerp(o.py,o.y,alpha),z),r=p.scale*o.r;
         if(p.x+r<0||p.x-r>w||p.y+r<0||p.y-r>h)continue;
         g.save();g.translate(Math.round(p.x),Math.round(p.y));
-        if(o.kind==='rock')rock(o,r);else fighter(r,o.model,o.glow>0);
+        if(o.kind==='rock')rock(o,r);else fighter(r,o.model,o.glow>0,o.charge);
+        // Don't cue a target hidden by the cockpit, or too close to fit a readable bracket.
+        if(o===tracked&&(o.brakeCheck||o.overshot)&&p.x>=w*.13&&p.x<=w*.87&&p.y>=h*.18&&p.y<=h*.78&&r<=w*.18)lead={...p,r};
         g.restore();
       }
       for(const o of state.ordnance){
@@ -221,20 +236,47 @@
         }
         g.globalAlpha=1;
       }
+      return lead;
     }
-    function aft(state){
+    // Choose by depth in the aft view; once brake-check starts, keep the same
+    // object through the gap between the cameras, even with matching ship models.
+    function chooseContact(state){
+      if(trackedRun!==state){trackedRun=state;trackedShip=null;}
+      if(trackedShip&&!trackedShip.dead&&state.entities.includes(trackedShip)&&
+          ((trackedShip.brakeCheck&&isPursuing(trackedShip))||(trackedShip.overshot&&trackedShip.age<1.2)))return trackedShip;
+      trackedShip=null;
+      for(const ship of state.entities){
+        if(ship.dead||ship.z>=0||!isPursuing(ship))continue;
+        if(!trackedShip||ship.z>trackedShip.z)trackedShip=ship;
+      }
+      return trackedShip;
+    }
+    function corners(x,y,r,color,bounds){
+      const x0=Math.max(x-r,bounds.l),x1=Math.min(x+r,bounds.r);
+      const y0=Math.max(y-r,bounds.t),y1=Math.min(y+r,bounds.b);
+      if(x1-x0<4||y1-y0<4)return;
+      const k=Math.min(5,(x1-x0)*.29,(y1-y0)*.29);
+      g.save();g.lineWidth=1.25;g.strokeStyle=color;g.beginPath();
+      for(const [a,b] of [[x0,1],[x1,-1]])for(const [c,d] of [[y0,1],[y1,-1]]){
+        g.moveTo(a,c+d*k);g.lineTo(a,c);g.lineTo(a+b*k,c);
+      }
+      g.stroke();g.restore();
+    }
+    function aft(state,tracked){
       const a={x:w*.40,y:h*.027,w:w*.20,h:h*.126};
       g.fillStyle='#071d2b';g.fillRect(a.x,a.y,a.w,a.h);g.strokeStyle='#6ba7ad';g.strokeRect(a.x,a.y,a.w,a.h);
       g.save();g.beginPath();g.rect(a.x+1,a.y+1,a.w-2,a.h-2);g.clip();
       for(let i=0;i<31;i++){
         g.fillStyle=i%5?'#385563':'#84b9bf';g.fillRect(a.x+(i*83)%a.w,a.y+(i*37+state.travel*.025)%a.h,1,1);
       }
-      const contacts=state.entities.filter(e=>e.kind==='fighter'&&e.z<0).sort((l,r)=>l.z-r.z);
+      const contacts=state.entities.filter(e=>e.kind==='fighter'&&!e.dead&&e.z<0).sort((l,r)=>l.z-r.z);
+      let focus=null;
       for(const e of contacts){
         const x=a.x+a.w*.5+clamp((state.x-e.x)*1.18,-a.w*.41,a.w*.41);
         const y=a.y+a.h*.52+clamp((e.y-state.y)*.7,-a.h*.31,a.h*.31);
         const size=clamp(240/-e.z*(e.r/8),3,Math.min(14,a.h*.36));
-        g.save();g.translate(x,y);fighter(size,e.model,e.glow>0);g.restore();
+        g.save();g.translate(x,y);fighter(size,e.model,e.glow>0,e.charge);g.restore();
+        if(e===tracked)focus={x,y,size};
       }
       for(const o of state.ordnance){
         if(o.kind!=='bomb')continue;
@@ -243,6 +285,7 @@
         supply(x,y,clamp(5.6-o.age*2,3,6),'bomb');
       }
       if(state.aftFlash>0){g.fillStyle='rgba(255,157,100,'+(state.aftFlash*1.4)+')';g.fillRect(a.x,a.y,a.w,a.h);}
+      if(focus)corners(focus.x,focus.y,focus.size+2,'#ffd080',{l:a.x+2,r:a.x+a.w-2,t:a.y+2,b:a.y+a.h-2});
       g.restore();
       return a;
     }
@@ -273,7 +316,9 @@
     function draw(state,alpha){
       flightX=lerp(state.px,state.x,alpha);flightY=lerp(state.py,state.y,alpha);
       space(lerp(state.previousTravel,state.travel,alpha),state.speed);
-      world(state,alpha);cockpit(state);const a=aft(state);
+      const tracked=chooseContact(state),lead=world(state,alpha,tracked);
+      cockpit(state);const a=aft(state,tracked);
+      if(lead)corners(lead.x,lead.y,lead.r+3,'#a5fff0',{l:w*.13,r:w*.87,t:h*.181,b:h*.785});
       ctx.setTransform(ratio,0,0,ratio,0,0);ctx.imageSmoothingEnabled=false;
       ctx.drawImage(buffer,0,0,cssW,cssH);
       ctx.globalAlpha=.09;ctx.fillStyle='#010305';
@@ -281,9 +326,10 @@
       ctx.globalAlpha=1;
       const font=clamp(cssH*.044,11,21);
       ctx.font='700 '+font+'px monospace';ctx.textAlign='center';
-      const tails=state.entities.filter(globalThis.LaserSim.isPursuing).length;
-      ctx.fillStyle=tails?'#ff9b80':'#a1eae7';
-      ctx.fillText(state.prompt>0?'OVERSHOT · FIRE':tails?(tails>1?'AFT ×'+tails+' · BRAKE':'AFT · HOLD BRAKE'):'AFT CAM',cssW*.5,(a.y+a.h)*cssH/h+font+3);
+      const aftCount=state.entities.filter(e=>!e.dead&&e.z<0&&isPursuing(e)).length;
+      const tag=lead?'AHEAD · FIRE':tracked&&(tracked.brakeCheck||tracked.overshot)?'AFT · PASSING':aftCount?(aftCount>1?'AFT ×'+aftCount+' · HOLD BRAKE':'AFT · HOLD BRAKE'):'AFT CAM';
+      ctx.fillStyle=lead?'#a5fff0':tracked?'#ffd080':'#a1eae7';
+      ctx.fillText(tag,cssW*.5,(a.y+a.h)*cssH/h+font+3);
       if(state.pickupCue){
         const {kind,full}=state.pickupCue;
         ctx.fillStyle=supplyColor(kind);

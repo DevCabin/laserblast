@@ -66,3 +66,75 @@ test('each hull retains its shape in both camera views and still flashes on hit'
   assert.equal(unique.size,models.length);
   assert.match(at('skimmer',-60,false).signature,/oval/);
 });
+
+function cockpitTrace(){
+  const results={brackets:[],labels:[],fills:[]};
+  let line=[],saved=[];
+  const ctx=new Proxy({
+    strokeStyle:'',fillStyle:'',
+    save(){saved.push([this.strokeStyle,this.fillStyle]);},
+    restore(){[this.strokeStyle,this.fillStyle]=saved.pop();},
+    beginPath(){line=[];},
+    moveTo(x,y){line.push([x,y]);},
+    lineTo(x,y){line.push([x,y]);},
+    stroke(){
+      if(['#ffd080','#a5fff0'].includes(this.strokeStyle))results.brackets.push({color:this.strokeStyle,line});
+    },
+    fillText(str){results.labels.push(str);},
+    fillRect(){results.fills.push(this.fillStyle);}
+  },{get:(o,k)=>o[k]??(()=>({addColorStop(){}}))});
+  const canvas={getContext:()=>ctx,getBoundingClientRect:()=>({width:667,height:375})};
+  const env=vm.createContext({LaserSim,devicePixelRatio:1,document:{createElement:()=>canvas}});
+  vm.runInContext(fs.readFileSync(require.resolve('../src/render.js'),'utf8'),env);
+  const renderer=env.LaserRender.create(canvas);
+  return state=>{
+    for(const a of Object.values(results))a.length=0;
+    renderer.draw(state,1);
+    return results;
+  };
+}
+const ship=(x,y,z)=>({kind:'fighter',model:'hunter',x,y,z,px:x,py:y,pz:z,r:8,pass:true,age:.4});
+const bounds=line=>{
+  const x=line.map(p=>p[0]),y=line.map(p=>p[1]);
+  return [Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)];
+};
+test('aft focuses the closest active contact, then follows that same hull across the windshield',()=>{
+  const draw=cockpitTrace(),state=LaserSim.create(),left=ship(8,0,-32),other=ship(-8,0,-51),retreat=ship(0,0,-18);
+  retreat.retreat=true;
+  state.entities=[left,other,retreat];
+  let {brackets,labels}=draw(state);
+  assert.equal(brackets.length,1);
+  assert.equal(brackets[0].color,'#ffd080');
+  assert.ok(bounds(brackets[0].line)[0]<215);
+  assert.equal(labels[0],'AFT ×2 · HOLD BRAKE');
+  left.brakeCheck=true;left.z=left.pz=2;
+  ({brackets,labels}=draw(state));
+  assert.equal(brackets.length,0);
+  assert.equal(labels[0],'AFT · PASSING');
+  left.x=left.px=90;left.z=left.pz=28;left.age=.2;left.overshot=true;left.pass=false;
+  ({brackets,labels}=draw(state));
+  assert.equal(brackets.length,0);
+  assert.equal(labels[0],'AFT · PASSING');
+  left.x=left.px=8;
+  ({brackets,labels}=draw(state));
+  assert.equal(brackets.length,1);
+  assert.equal(brackets[0].color,'#a5fff0');
+  assert.ok(bounds(brackets[0].line)[2]>230); // Forward projection runs opposite the mirror.
+  assert.equal(labels[0],'AHEAD · FIRE');
+  left.dead=true; // A destroyed contact cannot leave a stale bracket.
+  ({brackets,labels}=draw(state));
+  assert.equal(brackets[0].color,'#ffd080');
+  assert.equal(labels[0],'AFT · HOLD BRAKE');
+  assert.equal(draw(LaserSim.create()).labels[0],'AFT CAM');
+});
+test('landscape aft corners stay in the mirror and a charging heavy lights five lamps',()=>{
+  const draw=cockpitTrace(),state=LaserSim.create();
+  state.entities=[{...ship(-70,70,-30),model:'heavy',charge:.8}];
+  let {brackets,fills}=draw(state);
+  assert.equal(brackets.length,1);
+  const [l,t,r,b]=bounds(brackets[0].line);
+  assert.ok(l>=174&&r<=256&&t>=8&&b<=36);
+  assert.equal(fills.filter(fill=>fill==='#fff1bc').length,5);
+  state.entities[0].charge=0;
+  assert.equal(draw(state).fills.filter(fill=>fill==='#fff1bc').length,0);
+});

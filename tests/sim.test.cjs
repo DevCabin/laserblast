@@ -208,6 +208,60 @@ function emptyFlight(){
   g.entities=[];g.timer=Infinity;g.nextEnemy=Infinity;g.wingIndex=WINGS.length;
   return g;
 }
+function spawnWing(model){
+  const g=emptyFlight();
+  g.wingIndex=WINGS.findIndex(w=>w[1]===model);
+  g.t=WINGS[g.wingIndex][0]-CFG.step/2;
+  step(g,{});
+  return [g,g.entities[0]];
+}
+
+test('the saucer slides sideways at entry height before diving and pursuing',()=>{
+  const [g,ship]=spawnWing('skimmer');
+  const {x,y}=ship;
+  run(g,.35);
+  assert.ok(ship.side*(ship.x-x)>7);
+  assert.equal(ship.y,y);
+  assert.equal(ship.pass,false);
+  run(g,1.1);
+  assert.ok(ship.y>15&&ship.x<x); // It dives back across the entry lane.
+  run(g,1.5);
+  assert.ok(isPursuing(ship)&&ship.z<0);
+});
+
+test('heavy warning lights ramp before the original attack, then go dark',()=>{
+  const [g,ship]=spawnWing('heavy'),spec=SHIPS.heavy;
+  assert.equal(ship.charge,0);
+  for(let i=0;i<240&&!ship.pass;i++)step(g,{});
+  assert.equal(ship.pass,true);
+  assert.equal(ship.fire,spec.firstShot);
+  let firstLit=null,level=0;
+  while(g.hull===100&&ship.age<spec.firstShot+.1){
+    step(g,{});
+    if(g.hull<100)break;
+    if(ship.charge>0){
+      firstLit??=ship.age;
+      assert.ok(ship.charge>level&&ship.charge<=1);
+      level=ship.charge;
+    }
+  }
+  assert.ok(firstLit>=spec.firstShot-.65-1e-8&&firstLit<=spec.firstShot-.65+CFG.step+1e-8);
+  assert.equal(g.hull,100-spec.hit);
+  assert.ok(ship.age>=spec.firstShot-1e-8&&ship.age<=spec.firstShot+CFG.step+1e-8);
+  assert.equal(ship.fire,spec.interval);
+  assert.equal(ship.charge,0);
+
+  // Brake and retreat each stop the attack rather than leave warning lights lit.
+  for(const cancel of ['brake','retreat']){
+    const [flight,heavy]=spawnWing('heavy');
+    for(let i=0;i<360&&heavy.charge===0;i++)step(flight,{});
+    assert.ok(heavy.charge>0);
+    if(cancel==='retreat')heavy.age=spec.chase;
+    step(flight,{brake:cancel==='brake'});
+    assert.equal(heavy.charge,0);
+    assert.equal(flight.hull,100);
+  }
+});
 
 test('missiles start at three, cross the forward field, and stop granting shots at zero',()=>{
   const g=emptyFlight();

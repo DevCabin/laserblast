@@ -62,9 +62,15 @@ Scouts take one hit (150 points), hunters three (350), raiders four (500), and h
 
 ### How to redraw a ship without changing gameplay
 
-In `src/render.js`, `world()` projects a fighter into the windshield and `aft()` sizes the same fighter in the rear window. Both call `fighter(radius, model, hit)`. Its coordinates are relative to the radius: a point at `[.9, 0]` lands nine pixels to the right of center when the radius is ten. Draw the outer hull first, then add decks, cockpit glass or wing pods. At small sizes the lamp details disappear, so the main hull must carry the identity: saucer, wedge, swept wings, cross-wings, split hull or capital ship. A hit turns the outline white in either camera.
+In `src/render.js`, `world()` projects a fighter into the windshield and `aft()` sizes the same fighter in the rear window. Both call `fighter(radius, model, hit)`. An optional fourth argument, `charge`, lights the heavy’s warning lamps. Its coordinates are relative to the radius: a point at `[.9, 0]` lands nine pixels to the right of center when the radius is ten. Draw the outer hull first, then add decks, cockpit glass or wing pods. At small sizes the lamp details disappear, so the main hull must carry the identity: saucer, wedge, swept wings, cross-wings, split hull or capital ship. A hit turns the outline white in either camera.
 
 To try a cosmetic change, adjust the skimmer's dome or one color in `fleet`. Don't change `r` in `SHIPS` just to make the drawing bigger: it affects the simulation. The renderer regression test checks all six silhouettes in both camera paths and tests their hit flash.
+
+### Follow one pursuer from mirror to windshield
+
+In `src/render.js`, `chooseContact()` looks at active fighters behind you and picks the closest by depth. Once it sees that fighter start brake-checking, it follows the same simulation object rather than matching its model or reading the shared overshoot sound event. The ship can briefly be between cameras. During the gap the text says PASSING; the forward mint bracket appears only once the ship has a readable position in the windshield. That bracket uses the forward projection, not the mirrored aft position. Tests cover two identical ships, a contact lost from tracking, and edge clipping. The marker does not change aim or hit detection.
+
+In `src/sim.js`, `moveFighter()` lets the skimmer begin with a sideways slide before its dive. The heavy uses the last 0.65 seconds of its existing aft-shot countdown to set `charge`. The renderer reads that value to brighten the row of warning lamps. Braking or breaking pursuit clears the warning; it doesn't introduce another attack or change damage.
 
 ### Missiles, aft bombs, and ammo drops
 
@@ -95,4 +101,4 @@ Optional actual-browser smoke: with Playwright (or Playwright Core with a separa
 
 ## V1 boundaries
 
-Forward flight with bounded strafe, not free-look or six-axis flight. Six ship types, no campaign, no persistent upgrades, no network state. Next tuning priority: rear-view readability. Show which pursuer is closing (rather than giving every visible contact equal weight), make hold-to-brake progress visible, and cue where the fighter reappears in the windshield. Preserve a single brake control.
+Forward flight with bounded strafe, not free-look or six-axis flight. Six ship types, no campaign, no persistent upgrades, no network state. The aft handoff highlights one threat without changing the single brake control. Sector-specific encounter layouts are a separate tuning pass.

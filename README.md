@@ -13,7 +13,7 @@ A first-person pixel-arcade shooter in a fighter cockpit. Clear a 90-second aste
 | Pause or resume | Pause button, then Resume flight | P or Esc |
 | Music or sound effects | **Music** and **SFX** are separate | Tab to either toggle, then Enter |
 
-Boost makes you close on asteroids faster and puts some distance on a pursuing fighter. It does not replace the brake-check. When the aft warning appears, hold **BRAKE** until the pursuers overshoot, then **FIRE** when it appears ahead. You can also strafe to dodge its shots. The field starts sparse and gets denser. Distant worlds drift past as you fly, with stretches of open sky between them. Only rocks that cross your canopy can damage the hull, and different rocks call for different moves:
+Boost makes you close on asteroids faster and puts some distance on a pursuing fighter. It does not replace the brake-check. Amber corners mark the closest active pursuer. Hold **BRAKE** to make it overshoot, then **FIRE** when mint corners pick up that same ship in the windshield. A saucer slides sideways before it dives; if a red heavy lights up behind you, brake or strafe before it fires. The field starts sparse and gets denser. Distant worlds drift past as you fly, with stretches of open sky between them. Only rocks that cross your canopy can damage the hull, and different rocks call for different moves:
 
 | Look for | What happens |
 | --- | --- |
