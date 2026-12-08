@@ -30,7 +30,9 @@ The player stays facing forward and strafes in world `x` and `y`. An object’s 
 
 ### How the planets pass by
 
-In `src/render.js`, `flybys` gives each body a start and end distance. `planets(travel)` converts the ship’s interpolated travel to progress through that distance range. Progress drives position, scale, and fade. The ranges leave open sky between worlds; the ringed planet enters from the opposite side. This layer draws before rocks and ships and never creates a simulation entity. Try holding Boost on an empty stretch: the planet should pass sooner, but the mission timer still runs normally.
+In `src/sim.js`, each sector plan has a stable `sky` key. The renderer reads it in `space()` to choose the background, star palette and sequence of horizon landmarks from `skies`. Outer Belt keeps its original flybys, Glacier Run opens with a pale ringed planet, and Iron Wake starts with a subdued copper sun. To change only the art, edit the matching entry in `skies` in `src/render.js`.
+
+Each body's `from` and `to` are travel distances, not time or spawn events. `planets(travel, bodies)` uses progress through the window to position, scale and fade the world. Gaps leave open sky; holding Boost makes the scene pass sooner and pausing freezes it. This layer draws before the rocks and ships and never changes a hitbox, a firing timer or a spawn. `tests/render.test.cjs` checks sector landmarks, their fades and the return to Outer Belt when the route cycles.
 
 ### Why input and rendering are separate
 

@@ -27,19 +27,19 @@
   const ROCK_MIX=Object.freeze(['stone','ice','stone','iron','ice','stone','ice','iron','stone','stone','ice']);
   // Each row is an encounter plan, not a difficulty multiplier. A phase is
   // [end time (seconds), rock interval]; a wing is [time, model, entry side].
-  function encounter(name,hint,rockMix,rockPace,wings,opening='stone',grace=5.2){
-    return Object.freeze({name,hint,rockMix:Object.freeze(rockMix),
+  function encounter(sky,name,hint,rockMix,rockPace,wings,opening='stone',grace=5.2){
+    return Object.freeze({sky,name,hint,rockMix:Object.freeze(rockMix),
       rockPace:Object.freeze(rockPace.map(row=>Object.freeze(row))),
       wings:Object.freeze(wings.map(row=>Object.freeze(row))),opening,grace});
   }
   const SECTORS=Object.freeze([
-    encounter('Outer Belt','Clear the field and watch your six.',ROCK_MIX,[[16,3.3],[35,1.45],[91,.75]],WINGS),
-    encounter('Glacier Run','Ice breaks into shards. Watch for saucers in pairs.',
+    encounter('outer','Outer Belt','Clear the field and watch your six.',ROCK_MIX,[[16,3.3],[35,1.45],[91,.75]],WINGS),
+    encounter('glacier','Glacier Run','Ice breaks into shards. Watch for saucers in pairs.',
       ['ice','ice','stone','ice','ice','ice','stone'],
       [[12,2.9],[32,1.1],[40,3.0],[61,1.3],[72,2.8],[91,1.2]],
       [[22,'skimmer',-1],[25,'skimmer',1],[45,'skimmer',1],[48,'skimmer',-1],[60,'wraith',1],[74,'heavy',-1],[83,'scout',1]],
       'ice',4.7),
-    encounter('Iron Wake','Pick a lane around the iron. Save a missile for the late heavies.',
+    encounter('iron','Iron Wake','Pick a lane around the iron. Save a missile for the late heavies.',
       ['iron','stone','iron','iron','stone','iron','ice'],
       [[20,4.5],[43,2.45],[57,3.9],[75,2.7],[91,3.5]],
       [[25,'raider',-1],[36,'wraith',1],[52,'scout',-1],[64,'heavy',1],[67,'raider',-1],[77,'heavy',-1],[84,'scout',1]],

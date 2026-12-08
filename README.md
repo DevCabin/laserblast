@@ -25,9 +25,9 @@ Boost makes you close on asteroids faster and puts some distance on a pursuing f
 
 ## Sector encounters
 
-- **01 · Outer Belt:** The original opening. Learn to split stone, watch your aft camera, and look for red heavies in the second half.
-- **02 · Glacier Run:** Quick patches of breakable ice leave clouds of shards. Two pairs of saucers approach from alternating sides.
-- **03 · Iron Wake:** Fewer rocks, more four-hit iron. Pick a dodge lane early and save a missile for the heavy ships late in the sector.
+- **01 · Outer Belt:** The original opening and familiar dusk-colored planets. Learn to split stone and watch your aft camera.
+- **02 · Glacier Run:** A pale ringed world gives way to a cold blue starfield. Patches of breakable ice leave clouds of shards. Two pairs of saucers approach from alternating sides.
+- **03 · Iron Wake:** A dim copper sun fades into a warm starfield. Fewer rocks, more four-hit iron. Pick a dodge lane early and save a missile for the heavy ships late in the sector.
 
 The three routes repeat if you keep surviving. The timer stays at 90 seconds, and the music plays through sector clears.
 

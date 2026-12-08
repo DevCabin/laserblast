@@ -138,3 +138,36 @@ test('landscape aft corners stay in the mirror and a charging heavy lights five 
   state.entities[0].charge=0;
   assert.equal(draw(state).fills.filter(fill=>fill==='#fff1bc').length,0);
 });
+
+test('each sector gets its own landmarks and sky without modifying flight state',()=>{
+  let fills=[],arcs=[],ellipses=[],gradients=[];
+  const ctx=new Proxy({
+    fillRect(){fills.push(this.fillStyle);},
+    arc(_x,_y,_r){arcs.push(this.globalAlpha);},
+    ellipse(...args){ellipses.push(args);},
+    createRadialGradient(...args){gradients.push(args);return {addColorStop(){}};}
+  },{get:(o,k)=>o[k]??(()=>({addColorStop(){}}))});
+  const canvas={getContext:()=>ctx,getBoundingClientRect:()=>({width:667,height:375})};
+  const env=vm.createContext({LaserSim,devicePixelRatio:1,document:{createElement:()=>canvas}});
+  vm.runInContext(fs.readFileSync(require.resolve('../src/render.js'),'utf8'),env);
+  const game=env.LaserRender.create(canvas);
+  function at(sector,travel){
+    const state=LaserSim.create(2038,sector);
+    state.entities=[];state.travel=state.previousTravel=travel;
+    fills=[];arcs=[];ellipses=[];gradients=[];
+    const before=JSON.stringify(state);
+    game.draw(state,1);
+    assert.equal(JSON.stringify(state),before);
+    return {bg:fills[0],arcs,ellipses,gradients};
+  }
+  const outer=at(1,0),ice=at(2,0),iron=at(3,0),loop=at(4,0);
+  assert.deepEqual([outer.bg,ice.bg,iron.bg],['#050813','#040c15','#0d090e']);
+  assert.deepEqual(loop,outer);
+  assert.equal(ice.ellipses.length,2); // Both arcs of the ring, behind and in front.
+  assert.equal(iron.gradients.length,3); // Sky, corona, then the sun surface.
+  assert.equal(iron.ellipses.length,0);
+  assert.ok(at(2,1450).arcs[0]>0&&at(2,1450).arcs[0]<1);
+  assert.ok(at(3,1500).arcs[0]>0&&at(3,1500).arcs[0]<1);
+  assert.deepEqual(at(2,1950).arcs,[]);
+  assert.deepEqual(at(3,2120).arcs,[]);
+});

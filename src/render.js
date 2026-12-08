@@ -9,7 +9,7 @@
     let w,h,d,cssW,cssH,ratio,flightX,flightY;
     let trackedRun=null,trackedShip=null;
     const stars=Array.from({length:200},(_,i)=>({
-      x:Math.sin(i*115.71+5)*Math.cos(i*3.8)*225,
+      i,x:Math.sin(i*115.71+5)*Math.cos(i*3.8)*225,
       y:Math.cos(i*43.17)*Math.sin(i*2.6+1)*154,
       z:(i*137)%590,size:i%17===0?2:1,color:['#49647f','#76a9c3','#c2d7ea','#f5cdad'][i%4]
     }));
@@ -32,14 +32,31 @@
     }
     // Distance windows, not wall-clock timers. Boost passes scenery sooner;
     // pausing freezes it with everything else. The gaps leave open sky.
-    const flybys=[
+    const outerFlybys=[
       {from:0,to:1120,side:1,y:.29,size:.078,lit:'#6c5974',mid:'#37334e',dark:'#101322',band:'#7b6574',kind:'bands'},
       {from:1400,to:3090,side:-1,y:.34,size:.086,lit:'#69c3c2',mid:'#285461',dark:'#101e38',band:'#8ebfbd',kind:'rings'},
       {from:3470,to:5270,side:1,y:.23,size:.062,lit:'#edb47e',mid:'#884533',dark:'#2c1b2a',band:'#46253b',kind:'craters'}
     ];
+    // Palette and horizon landmarks are art data. Reusing the same camera
+    // projection and depth fade keeps the foreground and target colors intact.
+    const skies={
+      outer:{bg:'#050813',glow:['#263353','#101a31'],x:.65,y:.38,phase:0,bodies:outerFlybys},
+      glacier:{bg:'#040c15',glow:['#123549','#092431'],x:.31,y:.32,phase:109,
+        stars:['#406c83','#7caeca','#bce5f0','#e8f7ff'],bodies:[
+          {from:0,to:1680,side:-1,y:.30,size:.126,lit:'#d6e5e8',mid:'#778f9e',dark:'#20384c',band:'#b6dacf',kind:'rings',tilt:-.28},
+          {from:2250,to:3250,side:1,y:.24,size:.045,lit:'#b4d5ea',mid:'#5b84a3',dark:'#20364e',band:'#41617a',kind:'craters'},
+          {from:3800,to:5260,side:-1,y:.37,size:.068,lit:'#6590b9',mid:'#3b577d',dark:'#18283f',band:'#a3bdcc',kind:'bands'}
+        ]},
+      iron:{bg:'#0d090e',glow:['#39222c','#23151c'],x:.71,y:.30,phase:247,
+        stars:['#694858','#a67b70','#c99a88','#e9baa1'],bodies:[
+          {from:0,to:1780,side:1,y:.24,size:.091,lit:'#e6a37b',mid:'#bd6650',dark:'#6b3434',band:'#d87850',kind:'sun'},
+          {from:2460,to:3850,side:-1,y:.36,size:.100,lit:'#a48478',mid:'#645455',dark:'#2b232e',band:'#493641',kind:'craters'},
+          {from:4320,to:5520,side:1,y:.34,size:.054,lit:'#ac7776',mid:'#653e47',dark:'#2e1d2b',band:'#cc8f85',kind:'bands'}
+        ]}
+    };
     const smooth=t=>{const v=clamp(t,0,1);return v*v*(3-2*v);};
-    function planets(travel){
-      for(const body of flybys){
+    function planets(travel,bodies){
+      for(const body of bodies){
         const t=(travel-body.from)/(body.to-body.from);
         if(t<0||t>=1)continue;
         const alpha=(body.from===0?1:smooth(t/.28))*smooth((1-t)/.46);
@@ -47,9 +64,14 @@
         const y=h*(body.y-.11*t)-flightY*.16;
         const r=w*body.size*(.72+t*.64);
         g.save();g.translate(x,y);g.globalAlpha=alpha;
+        if(body.kind==='sun'){
+          const halo=g.createRadialGradient(0,0,r*.70,0,0,r*2.35);
+          halo.addColorStop(0,body.band+'a6');halo.addColorStop(.47,body.band+'30');halo.addColorStop(1,body.band+'00');
+          g.fillStyle=halo;g.fillRect(-2.35*r,-2.35*r,4.7*r,4.7*r);
+        }
         if(body.kind==='rings'){
           g.strokeStyle=body.band;g.lineWidth=r*.13;
-          g.beginPath();g.ellipse(0,0,r*1.8,r*.38,-.30,0,Math.PI*2);g.stroke();
+          g.beginPath();g.ellipse(0,0,r*1.8,r*.38,body.tilt??-.30,0,Math.PI*2);g.stroke();
         }
         const light=g.createRadialGradient(-r*.37,-r*.48,0,0,0,r);
         light.addColorStop(0,body.lit);light.addColorStop(.58,body.mid);light.addColorStop(1,body.dark);
@@ -59,8 +81,8 @@
           for(let i=0;i<8;i++){g.beginPath();g.ellipse(Math.cos(i)*3,r*(i*.21-1),r,r*.17,-.14,0,Math.PI*2);g.stroke();}
         } else if(body.kind==='rings'){
           g.strokeStyle=body.band;g.lineWidth=r*.13;
-          g.beginPath();g.ellipse(0,0,r*1.8,r*.38,-.30,0,Math.PI);g.stroke();
-        } else {
+          g.beginPath();g.ellipse(0,0,r*1.8,r*.38,body.tilt??-.30,0,Math.PI);g.stroke();
+        } else if(body.kind==='craters') {
           g.fillStyle=body.band+'88';
           for(const [cx,cy,cr] of [[-.39,-.22,.21],[.24,.24,.17],[.22,-.42,.12],[-.24,.47,.09]]){
             g.beginPath();g.ellipse(cx*r,cy*r,cr*r,cr*r*.77,-.18,0,Math.PI*2);g.fill();
@@ -69,22 +91,24 @@
         g.restore();
       }
     }
-    function space(travel,speed){
-      g.fillStyle='#050813';g.fillRect(0,0,w,h);
-      const glow=g.createRadialGradient(w*.65,h*.38,5,w*.65,h*.38,w*.49);
-      glow.addColorStop(0,'#263353');glow.addColorStop(.45,'#101a31');glow.addColorStop(1,'#05081300');
+    function space(travel,speed,sectorSky){
+      const sky=skies[sectorSky]||skies.outer;
+      g.fillStyle=sky.bg;g.fillRect(0,0,w,h);
+      const glow=g.createRadialGradient(w*sky.x,h*sky.y,5,w*sky.x,h*sky.y,w*.49);
+      glow.addColorStop(0,sky.glow[0]);glow.addColorStop(.45,sky.glow[1]);glow.addColorStop(1,sky.bg+'00');
       g.fillStyle=glow;g.fillRect(0,0,w,h);
       for(const s of stars){
-        const z=14+((s.z-travel)%590+590)%590;
+        const z=14+((s.z+sky.phase-travel)%590+590)%590;
         const p=project(s.x,s.y,z);
         if(p.x<0||p.x>w||p.y<0||p.y>h)continue;
-        g.fillStyle=s.color;g.globalAlpha=clamp(.9-z/1000,.2,1);
+        const ink=sky.stars?sky.stars[s.i%4]:s.color;
+        g.fillStyle=ink;g.globalAlpha=clamp(.9-z/1000,.2,1);
         const size=s.size+(z<55?1:0);
         g.fillRect(Math.round(p.x),Math.round(p.y),size,size);
-        if(z<68){const q=project(s.x,s.y,z+4+Math.max(0,speed-CFG.speed)*.23);g.strokeStyle=s.color;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(q.x,q.y);g.stroke();}
+        if(z<68){const q=project(s.x,s.y,z+4+Math.max(0,speed-CFG.speed)*.23);g.strokeStyle=ink;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(q.x,q.y);g.stroke();}
       }
       g.globalAlpha=1;
-      planets(travel);
+      planets(travel,sky.bodies);
     }
     const minerals={
       stone:['#524c65','#acabbe','#77738a','#302d47','#3b384d'],
@@ -315,7 +339,7 @@
     }
     function draw(state,alpha){
       flightX=lerp(state.px,state.x,alpha);flightY=lerp(state.py,state.y,alpha);
-      space(lerp(state.previousTravel,state.travel,alpha),state.speed);
+      space(lerp(state.previousTravel,state.travel,alpha),state.speed,state.plan.sky);
       const tracked=chooseContact(state),lead=world(state,alpha,tracked);
       cockpit(state);const a=aft(state,tracked);
       if(lead)corners(lead.x,lead.y,lead.r+3,'#a5fff0',{l:w*.13,r:w*.87,t:h*.181,b:h*.785});
