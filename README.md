@@ -21,6 +21,8 @@ Boost makes you close on asteroids faster and puts some distance on a pursuing f
 | Jagged blue ice | One hit flings three tiny shards outward. |
 | Rust-orange iron | Four hits, no fragments. Dodge it if you’re short on time. |
 
+**Rear chase:** Range bars and a bracket show the closest active pursuer. A short SFX cue and coral bracket warn when it closes in. Brake, watch for PASSING, then look for the mint AHEAD · FIRE marker in the windshield.
+
 **Soundtrack:** “NEON GROOVE.” Music begins with Start Mission and continues through sector clears. It loops at the end of the track, pauses when you pause, and starts over only when you begin a new run after losing your ship. The Music and SFX switches are saved separately in your browser.
 
 ## Sector encounters

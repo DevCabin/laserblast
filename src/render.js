@@ -3,11 +3,12 @@
   'use strict';
   const {CFG,clamp,isPursuing}=LaserSim;
   const lerp=(a,b,t)=>a+(b-a)*t;
+  const AFT_NEAR=-33,AFT_FAR=-40,AFT_ALERT='#ff947b';
   function create(canvas) {
     const ctx=canvas.getContext('2d'), buffer=document.createElement('canvas');
     const g=buffer.getContext('2d');
     let w,h,d,cssW,cssH,ratio,flightX,flightY;
-    let trackedRun=null,trackedShip=null;
+    let trackedRun=null,trackedShip=null,nearContact=null,warned=new WeakSet();
     const stars=Array.from({length:200},(_,i)=>({
       x:Math.sin(i*115.71+5)*Math.cos(i*3.8)*225,
       y:Math.cos(i*43.17)*Math.sin(i*2.6+1)*154,
@@ -241,7 +242,7 @@
     // Choose by depth in the aft view; once brake-check starts, keep the same
     // object through the gap between the cameras, even with matching ship models.
     function chooseContact(state){
-      if(trackedRun!==state){trackedRun=state;trackedShip=null;}
+      if(trackedRun!==state){trackedRun=state;trackedShip=nearContact=null;warned=new WeakSet();}
       if(trackedShip&&!trackedShip.dead&&state.entities.includes(trackedShip)&&
           ((trackedShip.brakeCheck&&isPursuing(trackedShip))||(trackedShip.overshot&&trackedShip.age<1.2)))return trackedShip;
       trackedShip=null;
@@ -262,7 +263,7 @@
       }
       g.stroke();g.restore();
     }
-    function aft(state,tracked){
+    function aft(state,tracked,close){
       const a={x:w*.40,y:h*.027,w:w*.20,h:h*.126};
       g.fillStyle='#071d2b';g.fillRect(a.x,a.y,a.w,a.h);g.strokeStyle='#6ba7ad';g.strokeRect(a.x,a.y,a.w,a.h);
       g.save();g.beginPath();g.rect(a.x+1,a.y+1,a.w-2,a.h-2);g.clip();
@@ -285,7 +286,7 @@
         supply(x,y,clamp(5.6-o.age*2,3,6),'bomb');
       }
       if(state.aftFlash>0){g.fillStyle='rgba(255,157,100,'+(state.aftFlash*1.4)+')';g.fillRect(a.x,a.y,a.w,a.h);}
-      if(focus)corners(focus.x,focus.y,focus.size+2,'#ffd080',{l:a.x+2,r:a.x+a.w-2,t:a.y+2,b:a.y+a.h-2});
+      if(focus)corners(focus.x,focus.y,focus.size+2,close?AFT_ALERT:'#ffd080',{l:a.x+2,r:a.x+a.w-2,t:a.y+2,b:a.y+a.h-2});
       g.restore();
       return a;
     }
@@ -317,7 +318,14 @@
       flightX=lerp(state.px,state.x,alpha);flightY=lerp(state.py,state.y,alpha);
       space(lerp(state.previousTravel,state.travel,alpha),state.speed);
       const tracked=chooseContact(state),lead=world(state,alpha,tracked);
-      cockpit(state);const a=aft(state,tracked);
+      const passing=!!(tracked&&(tracked.brakeCheck||tracked.overshot));
+      const tailing=tracked&&!passing;
+      // Read actual depth. This is a range cue, not a timer or a change to pursuit.
+      const close=!!(tailing&&tracked.z>=(nearContact===tracked?AFT_FAR:AFT_NEAR));
+      nearContact=close?tracked:null;
+      const alert=close&&!warned.has(tracked);
+      if(alert)warned.add(tracked);
+      cockpit(state);const a=aft(state,tracked,close);
       if(lead)corners(lead.x,lead.y,lead.r+3,'#a5fff0',{l:w*.13,r:w*.87,t:h*.181,b:h*.785});
       ctx.setTransform(ratio,0,0,ratio,0,0);ctx.imageSmoothingEnabled=false;
       ctx.drawImage(buffer,0,0,cssW,cssH);
@@ -327,8 +335,16 @@
       const font=clamp(cssH*.044,11,21);
       ctx.font='700 '+font+'px monospace';ctx.textAlign='center';
       const aftCount=state.entities.filter(e=>!e.dead&&e.z<0&&isPursuing(e)).length;
-      const tag=lead?'AHEAD · FIRE':tracked&&(tracked.brakeCheck||tracked.overshot)?'AFT · PASSING':aftCount?(aftCount>1?'AFT ×'+aftCount+' · HOLD BRAKE':'AFT · HOLD BRAKE'):'AFT CAM';
-      ctx.fillStyle=lead?'#a5fff0':tracked?'#ffd080':'#a1eae7';
+      const tag=lead?'AHEAD · FIRE':passing?'AFT · PASSING':close?'CLOSING · BRAKE':aftCount?(aftCount>1?'AFT ×'+aftCount+' · HOLD BRAKE':'AFT · HOLD BRAKE'):'AFT CAM';
+      if(tailing){
+        const width=Math.max(4,font*.50),gap=3;
+        const lit=close?3:tracked.z>=-55?2:1;
+        for(let i=0;i<3;i++){
+          ctx.fillStyle=i<lit?(close?AFT_ALERT:'#ffd080'):'#35545f';
+          ctx.fillRect(cssW*.5-(3*width+2*gap)/2+i*(width+gap),a.y*cssH/h+3,width,2);
+        }
+      }
+      ctx.fillStyle=lead?'#a5fff0':close?AFT_ALERT:tracked?'#ffd080':'#a1eae7';
       ctx.fillText(tag,cssW*.5,(a.y+a.h)*cssH/h+font+3);
       if(state.t>0&&state.t<3.5){
         ctx.globalAlpha=Math.min(1,(3.5-state.t)*1.25);
@@ -346,6 +362,7 @@
       ctx.textAlign='center';
       ctx.fillStyle='#a1eae7';
       ctx.fillText('HULL '+state.hull+'%  /  '+String(state.score).padStart(4,'0')+' PTS  /  '+Math.ceil(CFG.duration-state.t)+'s',cssW*.5,cssH*.948);
+      return {tag,alert};
     }
     resize();
     return {resize,draw};

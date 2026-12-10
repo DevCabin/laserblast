@@ -13,7 +13,7 @@
   const overlay=byId('overlay'),title=byId('title'),copy=byId('copy'),action=byId('action');
   const keys=new Set(), firePointers=new Set(), brakePointers=new Set(), boostPointers=new Set();
   let tapBoost=false, tapBrake=false, tapFire=false, state=LaserSim.create(), phase='title', stickPointer=null, anchorX=0,anchorY=0,x=0,y=0;
-  let sector=1, best=0, muted=false, musicOn=true, sound, accumulator=0, last;
+  let sector=1, best=0, muted=false, musicOn=true, sound, chaseTag, aftWarnings=0, accumulator=0, last;
   try{best=Number(localStorage.getItem('laserblast-best'))||0;muted=localStorage.getItem('laserblast-mute')==='1';musicOn=localStorage.getItem('laserblast-music')!=='0';}catch{}
   function remember(k,v){try{localStorage.setItem(k,String(v));}catch{}}
   function soundUI(){audio.textContent=muted?'SFX off':'SFX on';audio.setAttribute('aria-pressed',String(!muted));}
@@ -35,7 +35,7 @@
   }
   function play(event){
     if(muted||!sound||sound.state!=='running')return;
-    const p={laser:[610,165,.075,.055,'triangle'],burst:[127,35,.22,.13,'sawtooth'],damage:[175,39,.23,.15,'triangle'],tail:[410,690,.24,.095,'square'],overshoot:[280,550,.25,.1,'triangle'],miss:[240,490,.11,.04,'sine'],missile:[295,90,.19,.09,'sawtooth'],bomb:[175,55,.15,.09,'triangle'],pickup:[450,910,.23,.09,'sine']}[event];
+    const p={laser:[610,165,.075,.055,'triangle'],burst:[127,35,.22,.13,'sawtooth'],damage:[175,39,.23,.15,'triangle'],tail:[410,690,.24,.095,'square'],closing:[700,1040,.14,.065,'triangle'],overshoot:[280,550,.25,.1,'triangle'],miss:[240,490,.11,.04,'sine'],missile:[295,90,.19,.09,'sawtooth'],bomb:[175,55,.15,.09,'triangle'],pickup:[450,910,.23,.09,'sine']}[event];
     if(!p)return;
     const t=sound.currentTime,osc=sound.createOscillator(),gain=sound.createGain();
     osc.type=p[4];osc.frequency.setValueAtTime(p[0],t);osc.frequency.exponentialRampToValueAtTime(p[1],t+p[2]);
@@ -73,7 +73,7 @@
     phase='playing';overlay.hidden=true;pause.disabled=fire.disabled=brake.disabled=boost.disabled=false;clear();specialUI();accumulator=0;last=undefined;syncMusic();
   }
   function start(seed){
-    sector=1;state=LaserSim.create(seed);soundtrack.currentTime=0;playing();
+    sector=1;state=LaserSim.create(seed);aftWarnings=0;soundtrack.currentTime=0;playing();
   }
   function nextSector(){
     sector++;state=LaserSim.create(undefined,sector);playing();
@@ -166,12 +166,14 @@
         if(state.phase!=='playing')finish();
       }
     }
-    renderer.draw(state,phase==='playing'?accumulator/CFG.step:1);
+    const chase=renderer.draw(state,phase==='playing'?accumulator/CFG.step:1);
+    chaseTag=chase.tag;
+    if(phase==='playing'&&chase.alert){aftWarnings++;play('closing');}
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
   if(new URLSearchParams(location.search).has('test'))window.__test={start,pause:pauseGame,read:()=>({
-    phase,sector,sectorName:state.plan.name,x:state.x,y:state.y,t:state.t,score:state.score,hull:state.hull,ammo:{...state.ammo},
+    phase,sector,chaseTag,aftWarnings,sectorName:state.plan.name,x:state.x,y:state.y,t:state.t,score:state.score,hull:state.hull,ammo:{...state.ammo},
     rockCount:state.entities.filter(o=>o.kind==='rock').length,aft:state.entities.some(globalThis.LaserSim.isPursuing),overshot:state.entities.some(e=>e.overshot),aftModels:state.entities.filter(globalThis.LaserSim.isPursuing).map(e=>e.model),speed:state.speed,fire:fire.dataset.held==='true',brake:brake.dataset.held==='true',boost:boost.dataset.held==='true',boosting:state.boosting
   })};
 })();

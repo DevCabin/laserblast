@@ -33,6 +33,14 @@ const url=(process.env.GAME_URL||'http://127.0.0.1:8901')+'/?test=1';
     await desktop.keyboard.up('Shift');
     await desktop.keyboard.up('e');
     await desktop.waitForFunction(()=>Math.abs(window.__test.read().speed-62)<2);
+    // Fly unarmed until the first contact closes, then brake using the normal input.
+    await desktop.waitForFunction(()=>window.__test.read().chaseTag==='CLOSING · BRAKE');
+    assert.equal(await desktop.evaluate(()=>window.__test.read().aftWarnings),1);
+    await desktop.keyboard.down('Shift');
+    await desktop.waitForFunction(()=>window.__test.read().chaseTag==='AFT · PASSING');
+    await desktop.waitForFunction(()=>window.__test.read().chaseTag==='AHEAD · FIRE');
+    await desktop.keyboard.up('Shift');
+    assert.equal(await desktop.evaluate(()=>window.__test.read().aftWarnings),1);
     await desktop.close();
     const phone=await open({viewport:{width:667,height:375},isMobile:true,hasTouch:true,deviceScaleFactor:2});
     const cdp=await phone.context().newCDPSession(phone);
@@ -66,6 +74,6 @@ const url=(process.env.GAME_URL||'http://127.0.0.1:8901')+'/?test=1';
     await phone.getByRole('button',{name:'Resume flight'}).tap();
     await phone.waitForFunction(()=>window.__test.read().phase==='playing'&&!window.__test.read().fire);
     assert.deepEqual(errors,[]);
-    console.log('Desktop and landscape touch: launch, fire, strafe, pause/resume, boost, brake override, and release: pass');
+    console.log('Desktop and landscape touch: launch, fire, strafe, pause/resume, boost, brake override, release, and aft chase handoff: pass');
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

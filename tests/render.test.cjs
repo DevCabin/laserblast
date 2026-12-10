@@ -78,7 +78,7 @@ function cockpitTrace(){
     moveTo(x,y){line.push([x,y]);},
     lineTo(x,y){line.push([x,y]);},
     stroke(){
-      if(['#ffd080','#a5fff0'].includes(this.strokeStyle))results.brackets.push({color:this.strokeStyle,line});
+      if(['#ffd080','#ff947b','#a5fff0'].includes(this.strokeStyle))results.brackets.push({color:this.strokeStyle,line});
     },
     fillText(str){results.labels.push(str);},
     fillRect(){results.fills.push(this.fillStyle);}
@@ -89,7 +89,7 @@ function cockpitTrace(){
   const renderer=env.LaserRender.create(canvas);
   return state=>{
     for(const a of Object.values(results))a.length=0;
-    renderer.draw(state,1);
+    results.cue=renderer.draw(state,1);
     return results;
   };
 }
@@ -99,7 +99,7 @@ const bounds=line=>{
   return [Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)];
 };
 test('aft focuses the closest active contact, then follows that same hull across the windshield',()=>{
-  const draw=cockpitTrace(),state=LaserSim.create(),left=ship(8,0,-32),other=ship(-8,0,-51),retreat=ship(0,0,-18);
+  const draw=cockpitTrace(),state=LaserSim.create(),left=ship(8,0,-36),other=ship(-8,0,-51),retreat=ship(0,0,-18);
   retreat.retreat=true;
   state.entities=[left,other,retreat];
   let {brackets,labels}=draw(state);
@@ -137,4 +137,30 @@ test('landscape aft corners stay in the mirror and a charging heavy lights five 
   assert.equal(fills.filter(fill=>fill==='#fff1bc').length,5);
   state.entities[0].charge=0;
   assert.equal(draw(state).fills.filter(fill=>fill==='#fff1bc').length,0);
+});
+
+test('aft range cues use depth, warn once per hull, and reset for a new run',()=>{
+  const draw=cockpitTrace(),state=LaserSim.create(),contact=ship(0,0,-58);
+  state.entities=[contact];
+  assert.equal(draw(state).cue.tag,'AFT · HOLD BRAKE');
+  const depth=z=>{contact.z=contact.pz=z;return draw(state);};
+  assert.equal(depth(-39).cue.alert,false);
+  let result=depth(-32);
+  assert.equal(result.cue.tag,'CLOSING · BRAKE');
+  assert.equal(result.cue.alert,true);
+  assert.equal(result.brackets[0].color,'#ff947b');
+  assert.equal(result.fills.filter(fill=>fill==='#ff947b').length,3);
+  assert.equal(depth(-36).cue.tag,'CLOSING · BRAKE'); // No flicker as range changes slightly.
+  assert.equal(depth(-42).cue.tag,'AFT · HOLD BRAKE');
+  assert.equal(depth(-29).cue.alert,false); // Never beep twice for one pass.
+  contact.brakeCheck=true;
+  assert.equal(draw(state).cue.tag,'AFT · PASSING');
+  assert.equal(draw(state).cue.alert,false);
+  contact.dead=true;
+  const next=ship(0,0,-25);
+  state.entities.push(next);
+  assert.equal(draw(state).cue.alert,true);
+  const fresh=LaserSim.create();
+  fresh.entities=[next];
+  assert.equal(draw(fresh).cue.alert,true);
 });
