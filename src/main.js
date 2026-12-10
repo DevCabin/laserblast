@@ -35,7 +35,7 @@
   }
   function play(event){
     if(muted||!sound||sound.state!=='running')return;
-    const p={laser:[610,165,.075,.055,'triangle'],burst:[127,35,.22,.13,'sawtooth'],damage:[175,39,.23,.15,'triangle'],tail:[410,690,.24,.095,'square'],closing:[700,1040,.14,.065,'triangle'],overshoot:[280,550,.25,.1,'triangle'],miss:[240,490,.11,.04,'sine'],missile:[295,90,.19,.09,'sawtooth'],bomb:[175,55,.15,.09,'triangle'],pickup:[450,910,.23,.09,'sine'],serpent:[240,58,.66,.12,'triangle'],fireball:[320,76,.36,.075,'triangle']}[event];
+    const p={laser:[610,165,.075,.055,'triangle'],burst:[127,35,.22,.13,'sawtooth'],damage:[175,39,.23,.15,'triangle'],tail:[410,690,.24,.095,'square'],closing:[700,1040,.14,.065,'triangle'],overshoot:[280,550,.25,.1,'triangle'],miss:[240,490,.11,.04,'sine'],missile:[295,90,.19,.09,'sawtooth'],bomb:[175,55,.15,.09,'triangle'],pickup:[450,910,.23,.09,'sine'],serpentAlert:[590,480,.48,.105,'triangle'],serpentRumble:[75,29,.65,.13,'sawtooth'],serpent:[240,58,.66,.12,'triangle'],fireball:[320,76,.36,.075,'triangle']}[event];
     if(!p)return;
     const t=sound.currentTime,osc=sound.createOscillator(),gain=sound.createGain();
     osc.type=p[4];osc.frequency.setValueAtTime(p[0],t);osc.frequency.exponentialRampToValueAtTime(p[1],t+p[2]);
@@ -173,7 +173,7 @@
   }
   requestAnimationFrame(frame);
   if(new URLSearchParams(location.search).has('test'))window.__test={start,pause:pauseGame,read:()=>({
-    phase,sector,chaseTag,aftWarnings,boss:state.boss?{name:state.boss.spec.name,hp:state.boss.hp,fireballs:state.fireballs.length}:null,sectorName:state.plan.name,x:state.x,y:state.y,t:state.t,score:state.score,hull:state.hull,ammo:{...state.ammo},
+    phase,sector,chaseTag,aftWarnings,bossIntro:state.bossIntro?.age??null,boss:state.boss?{name:state.boss.spec.name,hp:state.boss.hp,fireballs:state.fireballs.length}:null,sectorName:state.plan.name,x:state.x,y:state.y,t:state.t,score:state.score,hull:state.hull,ammo:{...state.ammo},
     rockCount:state.entities.filter(o=>o.kind==='rock').length,aft:state.entities.some(globalThis.LaserSim.isPursuing),overshot:state.entities.some(e=>e.overshot),aftModels:state.entities.filter(globalThis.LaserSim.isPursuing).map(e=>e.model),speed:state.speed,fire:fire.dataset.held==='true',brake:brake.dataset.held==='true',boost:boost.dataset.held==='true',boosting:state.boosting
   })};
 })();

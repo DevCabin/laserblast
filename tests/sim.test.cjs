@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {LaserSim:{CFG,SHIPS,WINGS,ROCKS,ROCK_MIX,ARMORY,create,rock,step,isPursuing,SERPENTS}}=require('../src/sim.js');
+const {LaserSim:{CFG,SHIPS,WINGS,ROCKS,ROCK_MIX,ARMORY,create,rock,step,isPursuing,SERPENTS,BOSS_INTRO}}=require('../src/sim.js');
 function run(g,seconds,input={}){for(let i=0;i<Math.round(seconds/CFG.step);i++)step(g,input);}
 test('replays are deterministic, including generated rock shapes',()=>{
   const a=create(123),b=create(123);
@@ -386,11 +386,14 @@ function flyField(sector){
   }
   return g;
 }
-function enterBoss(sector){
+function beginBossIntro(sector){
   const g=create(2038,sector);
   g.t=CFG.duration-CFG.step;
   step(g,{});
   return g;
+}
+function enterBoss(sector){
+  const g=beginBossIntro(sector);run(g,BOSS_INTRO.total+.02);return g;
 }
 test('a fixed input trace reaches the 90-second boundary in all four sectors',()=>{
   for(const sector of [1,2,3,4]){
@@ -398,35 +401,60 @@ test('a fixed input trace reaches the 90-second boundary in all four sectors',()
     assert.equal(g.phase,spec?'playing':'won',g.plan.name);
     assert.equal(g.t,90);
     assert.ok(g.hull>0&&g.score>0);
-    assert.equal(g.boss?.spec,spec);
-    if(spec)assert.deepEqual(g.entities,[g.boss]);
+    assert.equal(!!g.bossIntro,!!spec);
+    if(spec){
+      assert.equal(g.boss,null);
+      run(g,BOSS_INTRO.total+.02);
+      assert.equal(g.boss.spec,spec);
+      assert.deepEqual(g.entities,[g.boss]);
+    }
   }
 });
-test('the two variants swirl and the returning serpent has distinct color, more HP and a quicker volley',()=>{
+test('boss entrance freezes flight and ammo, then rumbles before the boss appears',()=>{
+  const g=beginBossIntro(2);
+  const snapshot=JSON.stringify({entities:g.entities,hull:g.hull,ammo:g.ammo,travel:g.travel});
+  const events=[...g.events];
+  for(let i=0;i<100;i++){
+    step(g,{x:1,y:1,fire:true,missile:true,brake:true});
+    events.push(...g.events);
+    if(i===66){assert.equal(g.boss,null);assert.ok(g.bossIntro.age>BOSS_INTRO.freeze);}
+    if(g.boss)break;
+    assert.equal(g.t,90);
+    assert.equal(JSON.stringify({entities:g.entities,hull:g.hull,ammo:g.ammo,travel:g.travel}),snapshot);
+    assert.equal(g.x,0);
+  }
+  assert.deepEqual(events,['serpentAlert','serpentRumble','serpent']);
+  assert.ok(g.boss);
+  assert.equal(g.ammo.missile,ARMORY.starting);
+});
+
+test('Jade fires three and Ember five, with the latter alternating diagonal fans',()=>{
   const a=enterBoss(2),b=enterBoss(4);
   assert.notEqual(a.boss.spec.color,b.boss.spec.color);
   assert.ok(a.boss.hp<b.boss.hp);
+  assert.ok(a.boss.spec.interval>b.boss.spec.interval);
   const startX=a.boss.x;
-  run(a,1);run(b,1);
+  run(a,1);
   assert.ok(Math.abs(a.boss.x-startX)>20);
   assert.equal(a.boss.body.length,14);
-  run(a,2.15);run(b,2.15);
-  assert.equal(a.fireballs.length,1);
-  assert.equal(b.fireballs.length,1);
-  run(a,2.75);run(b,2.75);
-  assert.equal(a.fireballs.length,0);
-  assert.equal(b.fireballs.length,1);
-  assert.equal(a.phase,'playing');
-  assert.equal(b.phase,'playing');
+  run(a,1.9);run(b,2.9);
+  assert.equal(a.fireballs.length,3);
+  assert.equal(b.fireballs.length,5);
+  assert.equal(new Set(a.fireballs.map(o=>o.vy)).size,1);
+  const slope=shots=>(shots[4].vy-shots[0].vy)/(shots[4].vx-shots[0].vx);
+  assert.ok(slope(b.fireballs)>0);
+  run(b,b.boss.spec.interval);
+  assert.equal(b.fireballs.length,5);
+  assert.ok(slope(b.fireballs)<0);
 });
-test('the jaw telegraph precedes a slow fireball which hits a still pilot but misses a strafe',()=>{
+test('the jaw telegraph precedes slow fireballs that can be dodged by leaving the fan',()=>{
   const hit=enterBoss(2),dodge=enterBoss(2);
-  run(hit,2.75);run(dodge,2.75);
+  run(hit,2.45);run(dodge,2.45);
   assert.ok(hit.boss.warning>0&&hit.fireballs.length===0);
-  run(hit,.4);run(dodge,.4);
-  const z=hit.fireballs[0].z;
-  run(hit,1);run(dodge,1,{x:1});
-  assert.ok(Math.abs(z-hit.fireballs[0].z-58)<1e-6);
+  run(hit,.45);run(dodge,.45);
+  const z=hit.fireballs[1].z;
+  run(hit,1);run(dodge,1,{y:1});
+  assert.ok(Math.abs(z-hit.fireballs[1].z-58)<1e-6);
   assert.equal(hit.hull,100);
   run(hit,1.5);run(dodge,1.5);
   assert.equal(hit.hull,100-SERPENTS[2].damage);
@@ -450,6 +478,7 @@ test('a missile connects with the head and carries over starting from remaining 
 test('both sectors can be cleared with only regular fire and normal steering after the clock stops',()=>{
   for(const sector of [2,4]){
     const g=flyField(sector);
+    run(g,BOSS_INTRO.total+.02);
     const score=g.score;
     const steer=delta=>Math.max(-1,Math.min(1,delta/8));
     for(let i=0;i<1800&&g.phase==='playing';i++){

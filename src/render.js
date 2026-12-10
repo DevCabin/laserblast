@@ -1,12 +1,13 @@
 /* World depth first, glass and cockpit second, crisp instrument labels last. */
 (() => {
   'use strict';
-  const {CFG,clamp,isPursuing}=LaserSim;
+  const {CFG,BOSS_INTRO,clamp,isPursuing}=LaserSim;
   const lerp=(a,b,t)=>a+(b-a)*t;
   const AFT_NEAR=-33,AFT_FAR=-40,AFT_ALERT='#ff947b';
   function create(canvas) {
     const ctx=canvas.getContext('2d'), buffer=document.createElement('canvas');
     const g=buffer.getContext('2d');
+    const reducedMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
     let w,h,d,cssW,cssH,ratio,flightX,flightY;
     let trackedRun=null,trackedShip=null,nearContact=null,warned=new WeakSet();
     const stars=Array.from({length:200},(_,i)=>({
@@ -356,6 +357,8 @@
       }
     }
     function draw(state,alpha){
+      const intro=state.bossIntro;
+      if(intro)alpha=1;
       flightX=lerp(state.px,state.x,alpha);flightY=lerp(state.py,state.y,alpha);
       space(lerp(state.previousTravel,state.travel,alpha),state.speed);
       const tracked=chooseContact(state),lead=world(state,alpha,tracked);
@@ -364,12 +367,17 @@
       // Read actual depth. This is a range cue, not a timer or a change to pursuit.
       const close=!!(tailing&&tracked.z>=(nearContact===tracked?AFT_FAR:AFT_NEAR));
       nearContact=close?tracked:null;
-      const alert=close&&!warned.has(tracked);
+      const alert=!intro&&close&&!warned.has(tracked);
       if(alert)warned.add(tracked);
       cockpit(state);const a=aft(state,tracked,close);
       if(lead)corners(lead.x,lead.y,lead.r+3,'#a5fff0',{l:w*.13,r:w*.87,t:h*.181,b:h*.785});
       ctx.setTransform(ratio,0,0,ratio,0,0);ctx.imageSmoothingEnabled=false;
-      ctx.drawImage(buffer,0,0,cssW,cssH);
+      const shake=intro&&intro.age>=BOSS_INTRO.freeze&&!reducedMotion?.matches;
+      if(shake){
+        const t=intro.age-BOSS_INTRO.freeze,decay=1-t/(BOSS_INTRO.total-BOSS_INTRO.freeze);
+        const x=Math.sin(t*77)*7*decay,y=Math.cos(t*94)*5*decay;
+        ctx.drawImage(buffer,-8+x,-8+y,cssW+16,cssH+16);
+      }else ctx.drawImage(buffer,0,0,cssW,cssH);
       ctx.globalAlpha=.09;ctx.fillStyle='#010305';
       for(let y=0;y<cssH;y+=4)ctx.fillRect(0,y,cssW,1);
       ctx.globalAlpha=1;
@@ -413,8 +421,19 @@
       ctx.fillText((state.braking?'BRAKE':state.boosting?'BOOST':'SPD')+' '+Math.round(state.speed),cssW*.045,font+8);
       ctx.textAlign='center';
       ctx.fillStyle='#a1eae7';
-      ctx.fillText('HULL '+state.hull+'%  /  '+String(state.score).padStart(4,'0')+' PTS  /  '+(boss?'BOSS':Math.ceil(CFG.duration-state.t)+'s'),cssW*.5,cssH*.948);
-      return {tag,alert};
+      ctx.fillText('HULL '+state.hull+'%  /  '+String(state.score).padStart(4,'0')+' PTS  /  '+(boss||intro?'BOSS':Math.ceil(CFG.duration-state.t)+'s'),cssW*.5,cssH*.948);
+      if(intro){
+        const scale=clamp(cssW*.049,14,28),mid=cssH*.473,hw=Math.min(cssW*.88,370);
+        ctx.fillStyle='rgba(8, 15, 27, .92)';
+        ctx.fillRect((cssW-hw)/2,mid-scale*1.6,hw,scale*3.6);
+        ctx.fillStyle=state.serpentSpec.color;
+        ctx.fillRect((cssW-hw)/2,mid-scale*1.6,hw,2);
+        ctx.font='700 '+Math.round(scale*.64)+'px monospace';ctx.fillStyle='#ffd084';
+        ctx.fillText('WARNING / BOSS INBOUND',cssW*.5,mid-scale*.58);
+        ctx.font='700 '+scale+'px monospace';ctx.fillStyle=state.serpentSpec.color;
+        ctx.fillText(state.serpentSpec.name,cssW*.5,mid+scale*.67);
+      }
+      return {tag,alert:!intro&&alert};
     }
     resize();
     return {resize,draw};

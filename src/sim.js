@@ -4,10 +4,11 @@
   const CFG = Object.freeze({ duration:90, step:1/60, speed:62, strafe:39, boundX:59, boundY:32, range:330, cooldown:.14, hull:100, enemyAt:16, brakeSpeed:20, boostSpeed:108, canopyZ:12, canopyX:9, canopyY:6 });
   const ARMORY=Object.freeze({starting:3,cap:9,dropChance:.45,missileDamage:5,missileSpeed:460,bombTime:1.4});
   const SERPENTS=Object.freeze({
-    2:Object.freeze({name:'JADE SERPENT',color:'#68e9b2',shade:'#195a59',hp:18,pace:1.35,interval:3.3,damage:12,points:1800}),
-    4:Object.freeze({name:'EMBER SERPENT',color:'#ff8469',shade:'#7e324e',hp:25,pace:1.65,interval:2.65,damage:15,points:2600})
+    2:Object.freeze({name:'JADE SERPENT',color:'#68e9b2',shade:'#195a59',hp:22,pace:1.35,interval:3.0,spread:3,damage:12,points:1800}),
+    4:Object.freeze({name:'EMBER SERPENT',color:'#ff8469',shade:'#7e324e',hp:30,pace:1.65,interval:2.35,spread:5,damage:15,points:2600})
   });
   const FIREBALL_SPEED=58;
+  const BOSS_INTRO=Object.freeze({freeze:1.0,total:1.65});
   const HEAVY_WARNING=.65,SKIMMER_SLIDE=.44,SKIMMER_APEX=Math.PI/(2*1.04);
   const SHIPS=Object.freeze({
     hunter:Object.freeze({r:8,hp:3,points:350,closing:29,chase:8,firstShot:1.5,interval:1.45,hit:9}),
@@ -61,7 +62,7 @@
   }
   function create(seed=2038,sector=1) {
     const plan=sectorPlan(sector);
-    const g={ seed,plan,serpentSpec:SERPENTS[sector],boss:null,fireballs:[], lootSeed:(seed^0xa5731e9b)>>>0, ammo:{missile:ARMORY.starting,bomb:ARMORY.starting},
+    const g={ seed,plan,serpentSpec:SERPENTS[sector],boss:null,bossIntro:null,fireballs:[], lootSeed:(seed^0xa5731e9b)>>>0, ammo:{missile:ARMORY.starting,bomb:ARMORY.starting},
       ordnance:[], pickups:[], pickupCue:null, aftFlash:0, phase:'playing', t:0, x:0, y:0, px:0, py:0, travel:0, previousTravel:0,
       timer:plan.grace, rockIndex:0, speed:CFG.speed, braking:false, boosting:false, prompt:0, gun:0, flash:0, hurt:0, hull:CFG.hull, score:0, entities:[], effects:[], events:[], enemy:null, nextEnemy:CFG.enemyAt, wingIndex:0 };
     // Keep the original opening lesson exactly as it was. Later sectors put
@@ -307,7 +308,7 @@
     g.entities.length=0;g.pickups.length=0;g.ordnance.length=0;
     g.enemy=null;g.prompt=0;g.aftFlash=0;g.pickupCue=null;
     const spec=g.serpentSpec;
-    const b={kind:'serpent',spec,r:15,hp:spec.hp,points:spec.points,age:0,fireIn:3.1,warning:0};
+    const b={kind:'serpent',spec,r:15,hp:spec.hp,points:spec.points,age:0,fireIn:2.85,warning:0,volley:0};
     serpentPose(b,0);b.prevBody=b.body;b.px=b.x;b.py=b.y;b.pz=b.z;
     g.entities.push(b);g.boss=b;g.events.push('serpent');
   }
@@ -320,7 +321,14 @@
     if(b.fireIn<=0){
       b.fireIn=b.spec.interval;b.warning=0;
       const {x,y,z}=b,flight=(z-CFG.canopyZ)/FIREBALL_SPEED;
-      g.fireballs.push({x,y,z,px:x,py:y,pz:z,vx:(g.x-x)/flight,vy:(g.y-y)/flight,damage:b.spec.damage});
+      // Fan out from the jaws. The returning variant alternates diagonals.
+      const axis=b.spec.spread===5?Math.PI*(b.volley%2?.75:.25):0;
+      b.volley++;
+      for(let i=0;i<b.spec.spread;i++){
+        const offset=(i-(b.spec.spread-1)/2)*32;
+        g.fireballs.push({x,y,z,px:x,py:y,pz:z,
+          vx:(g.x+offset*Math.cos(axis)-x)/flight,vy:(g.y+offset*Math.sin(axis)-y)/flight,damage:b.spec.damage});
+      }
       g.events.push('fireball');
     }
   }
@@ -343,7 +351,21 @@
   function step(g,input,dt=CFG.step) {
     g.events.length=0;
     if(g.phase!=='playing')return;
+    if(g.bossIntro){
+      const before=g.bossIntro.age;
+      g.bossIntro.age+=dt;
+      if(before<BOSS_INTRO.freeze&&g.bossIntro.age>=BOSS_INTRO.freeze)g.events.push('serpentRumble');
+      if(g.bossIntro.age>=BOSS_INTRO.total){
+        g.bossIntro=null;startSerpent(g);
+        g.px=g.x;g.py=g.y;g.previousTravel=g.travel;
+      }
+      return;
+    }
     g.t=Math.min(CFG.duration,g.t+dt);
+    if(!g.boss&&g.serpentSpec&&CFG.duration-g.t<1e-7){
+      g.t=CFG.duration;g.bossIntro={age:0};g.events.push('serpentAlert');
+      return;
+    }
     g.px=g.x;g.py=g.y;g.previousTravel=g.travel;
     g.braking=!!input.brake;
     g.boosting=!g.braking&&!!input.boost;
@@ -356,9 +378,6 @@
     g.x=clamp(g.x+(input.x||0)/limit*CFG.strafe*dt,-CFG.boundX,CFG.boundX);
     g.y=clamp(g.y+(input.y||0)/limit*CFG.strafe*dt,-CFG.boundY,CFG.boundY);
     g.gun-=dt;g.flash=Math.max(0,g.flash-dt);g.hurt=Math.max(0,g.hurt-dt);
-    if(!g.boss && g.serpentSpec && CFG.duration-g.t<1e-7){
-      g.t=CFG.duration;startSerpent(g);
-    }
     launchOrdnance(g,input);
     if(input.fire && g.gun<=1e-8)fire(g);
     if(!g.boss){
@@ -398,5 +417,5 @@
     if(g.hull<=0)g.phase='lost';
     else if(CFG.duration-g.t<1e-7&&(!g.boss||g.boss.dead)){g.t=CFG.duration;g.phase='won';}
   }
-  root.LaserSim={CFG,SHIPS,WINGS,ROCKS,ROCK_MIX,ARMORY,SECTORS,SERPENTS,sectorPlan,create,step,rock,clamp,isPursuing};
+  root.LaserSim={CFG,SHIPS,WINGS,ROCKS,ROCK_MIX,ARMORY,SECTORS,SERPENTS,BOSS_INTRO,sectorPlan,create,step,rock,clamp,isPursuing};
 })(typeof module==='object'?module.exports:globalThis);

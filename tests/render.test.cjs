@@ -67,8 +67,8 @@ test('each hull retains its shape in both camera views and still flashes on hit'
   assert.match(at('skimmer',-60,false).signature,/oval/);
 });
 
-function cockpitTrace(){
-  const results={brackets:[],labels:[],fills:[]};
+function cockpitTrace(reduce=false){
+  const results={brackets:[],labels:[],fills:[],blits:[]};
   let line=[],saved=[];
   const ctx=new Proxy({
     strokeStyle:'',fillStyle:'',
@@ -81,10 +81,11 @@ function cockpitTrace(){
       if(['#ffd080','#ff947b','#a5fff0'].includes(this.strokeStyle))results.brackets.push({color:this.strokeStyle,line});
     },
     fillText(str){results.labels.push(str);},
-    fillRect(){results.fills.push(this.fillStyle);}
+    fillRect(){results.fills.push(this.fillStyle);},
+    drawImage(_buffer,...args){results.blits.push(args);}
   },{get:(o,k)=>o[k]??(()=>({addColorStop(){}}))});
   const canvas={getContext:()=>ctx,getBoundingClientRect:()=>({width:667,height:375})};
-  const env=vm.createContext({LaserSim,devicePixelRatio:1,document:{createElement:()=>canvas}});
+  const env=vm.createContext({LaserSim,devicePixelRatio:1,matchMedia:()=>({matches:reduce}),document:{createElement:()=>canvas}});
   vm.runInContext(fs.readFileSync(require.resolve('../src/render.js'),'utf8'),env);
   const renderer=env.LaserRender.create(canvas);
   return state=>{
@@ -171,12 +172,30 @@ test('boss overlay shows the variant and replaces the zero-second timer',()=>{
     const state=LaserSim.create(2038,sector);
     state.t=LaserSim.CFG.duration-LaserSim.CFG.step;
     LaserSim.step(state,{});
+    for(let i=0;i<101;i++)LaserSim.step(state,{});
     const ui=draw(state);
     assert.ok(ui.labels.includes(state.boss.spec.name));
     assert.ok(ui.labels.includes('AIM FOR THE HEAD'));
     assert.ok(ui.labels.some(label=>label.endsWith(' /  BOSS')));
     assert.ok(ui.fills.includes(state.boss.spec.color));
-    for(let i=0;i<164;i++)LaserSim.step(state,{});
+    for(let i=0;i<145;i++)LaserSim.step(state,{});
     assert.ok(draw(state).labels.includes('FIREBALL INCOMING'));
   }
+});
+
+test('announcement draws over the frozen view, then shakes unless motion is reduced',()=>{
+  const regular=cockpitTrace(),reduced=cockpitTrace(true),state=LaserSim.create(2038,2);
+  state.t=LaserSim.CFG.duration-LaserSim.CFG.step;
+  LaserSim.step(state,{});
+  const opening=regular(state);
+  assert.ok(opening.labels.includes('WARNING / BOSS INBOUND'));
+  assert.ok(opening.labels.includes('JADE SERPENT'));
+  assert.deepEqual(opening.blits[0],[0,0,667,375]);
+  for(let i=0;i<68;i++)LaserSim.step(state,{});
+  assert.ok(regular(state).blits[0][2]>667);
+  assert.deepEqual(reduced(state).blits[0],[0,0,667,375]);
+  assert.ok(reduced(state).labels.includes('WARNING / BOSS INBOUND'));
+  for(let i=0;i<40;i++)LaserSim.step(state,{});
+  assert.ok(!regular(state).labels.includes('WARNING / BOSS INBOUND'));
+  assert.ok(regular(state).labels.includes('AIM FOR THE HEAD'));
 });
