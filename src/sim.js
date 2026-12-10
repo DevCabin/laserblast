@@ -3,6 +3,11 @@
   'use strict';
   const CFG = Object.freeze({ duration:90, step:1/60, speed:62, strafe:39, boundX:59, boundY:32, range:330, cooldown:.14, hull:100, enemyAt:16, brakeSpeed:20, boostSpeed:108, canopyZ:12, canopyX:9, canopyY:6 });
   const ARMORY=Object.freeze({starting:3,cap:9,dropChance:.45,missileDamage:5,missileSpeed:460,bombTime:1.4});
+  const SERPENTS=Object.freeze({
+    2:Object.freeze({name:'JADE SERPENT',color:'#68e9b2',shade:'#195a59',hp:18,pace:1.35,interval:3.3,damage:12,points:1800}),
+    4:Object.freeze({name:'EMBER SERPENT',color:'#ff8469',shade:'#7e324e',hp:25,pace:1.65,interval:2.65,damage:15,points:2600})
+  });
+  const FIREBALL_SPEED=58;
   const HEAVY_WARNING=.65,SKIMMER_SLIDE=.44,SKIMMER_APEX=Math.PI/(2*1.04);
   const SHIPS=Object.freeze({
     hunter:Object.freeze({r:8,hp:3,points:350,closing:29,chase:8,firstShot:1.5,interval:1.45,hit:9}),
@@ -56,7 +61,7 @@
   }
   function create(seed=2038,sector=1) {
     const plan=sectorPlan(sector);
-    const g={ seed,plan, lootSeed:(seed^0xa5731e9b)>>>0, ammo:{missile:ARMORY.starting,bomb:ARMORY.starting},
+    const g={ seed,plan,serpentSpec:SERPENTS[sector],boss:null,fireballs:[], lootSeed:(seed^0xa5731e9b)>>>0, ammo:{missile:ARMORY.starting,bomb:ARMORY.starting},
       ordnance:[], pickups:[], pickupCue:null, aftFlash:0, phase:'playing', t:0, x:0, y:0, px:0, py:0, travel:0, previousTravel:0,
       timer:plan.grace, rockIndex:0, speed:CFG.speed, braking:false, boosting:false, prompt:0, gun:0, flash:0, hurt:0, hull:CFG.hull, score:0, entities:[], effects:[], events:[], enemy:null, nextEnemy:CFG.enemyAt, wingIndex:0 };
     // Keep the original opening lesson exactly as it was. Later sectors put
@@ -115,6 +120,10 @@
     if(hit.hp>0)return;
     hit.dead=true;
     if(hit.kind==='fighter')hit.charge=0;
+    if(hit.kind==='serpent'){
+      g.fireballs.length=0;
+      for(const node of hit.body.filter((_,i)=>i%3===0))burst(g,{...node,r:9});
+    }
     g.score+=hit.points;
     burst(g,hit);
     if(hit.kind==='fighter' && hit.z>3 && random(g,'lootSeed')<ARMORY.dropChance){
@@ -133,7 +142,7 @@
     }
   }
   const isPursuing=e=>e.kind==='fighter' && e.pass && !e.retreat;
-  const visibleAlien=e=>e.kind==='fighter'&&!e.dead&&e.z>3&&e.z<=CFG.range;
+  const visibleAlien=e=>(e.kind==='fighter'||e.kind==='serpent')&&!e.dead&&e.z>3&&e.z<=CFG.range;
   function nearestAlien(g){
     let target=null,distance=Infinity;
     for(const e of g.entities){
@@ -282,6 +291,55 @@
     }
     if(e.z< -132)e.dead=true;
   }
+  // Coordinates for a stylized arcade creature. Reuse its pose for the head
+  // hitbox, canvas silhouette, and fireball spawn so the three agree.
+  function serpentPose(b,age){
+    const t=age*b.spec.pace;
+    b.body=[];
+    for(let i=0;i<14;i++){
+      const a=t-i*.25;
+      b.body.push({x:32*Math.sin(a),y:15*Math.sin(2*a+.5),z:139+i*4+14*Math.cos(a)+Math.max(0,1-age)*90});
+    }
+    Object.assign(b,b.body[0]);
+  }
+  function startSerpent(g){
+    // Give the encounter a clean stage rather than stacking it on an aft chase.
+    g.entities.length=0;g.pickups.length=0;g.ordnance.length=0;
+    g.enemy=null;g.prompt=0;g.aftFlash=0;g.pickupCue=null;
+    const spec=g.serpentSpec;
+    const b={kind:'serpent',spec,r:15,hp:spec.hp,points:spec.points,age:0,fireIn:3.1,warning:0};
+    serpentPose(b,0);b.prevBody=b.body;b.px=b.x;b.py=b.y;b.pz=b.z;
+    g.entities.push(b);g.boss=b;g.events.push('serpent');
+  }
+  function moveSerpent(g,b,dt){
+    b.age+=dt;
+    b.prevBody=b.body;
+    serpentPose(b,b.age);
+    b.fireIn-=dt;
+    b.warning=clamp(1-b.fireIn/.85,0,1);
+    if(b.fireIn<=0){
+      b.fireIn=b.spec.interval;b.warning=0;
+      const {x,y,z}=b,flight=(z-CFG.canopyZ)/FIREBALL_SPEED;
+      g.fireballs.push({x,y,z,px:x,py:y,pz:z,vx:(g.x-x)/flight,vy:(g.y-y)/flight,damage:b.spec.damage});
+      g.events.push('fireball');
+    }
+  }
+  function moveFireballs(g,dt){
+    for(const o of g.fireballs){
+      o.px=o.x;o.py=o.y;o.pz=o.z;
+      o.x+=o.vx*dt;o.y+=o.vy*dt;o.z-=FIREBALL_SPEED*dt;
+      if(o.z<=CFG.canopyZ){
+        const t=clamp((o.pz-CFG.canopyZ)/(o.pz-o.z),0,1);
+        const dx=o.px-g.px+((o.x-g.x)-(o.px-g.px))*t;
+        const dy=o.py-g.py+((o.y-g.y)-(o.py-g.py))*t;
+        if(Math.hypot(dx/15,dy/12)<=1){
+          damage(g,o.damage);burst(g,{...o,z:18,r:9});
+        }
+        o.dead=true;
+      }
+    }
+    g.fireballs=g.fireballs.filter(o=>!o.dead);
+  }
   function step(g,input,dt=CFG.step) {
     g.events.length=0;
     if(g.phase!=='playing')return;
@@ -298,21 +356,27 @@
     g.x=clamp(g.x+(input.x||0)/limit*CFG.strafe*dt,-CFG.boundX,CFG.boundX);
     g.y=clamp(g.y+(input.y||0)/limit*CFG.strafe*dt,-CFG.boundY,CFG.boundY);
     g.gun-=dt;g.flash=Math.max(0,g.flash-dt);g.hurt=Math.max(0,g.hurt-dt);
+    if(!g.boss && g.serpentSpec && CFG.duration-g.t<1e-7){
+      g.t=CFG.duration;startSerpent(g);
+    }
     launchOrdnance(g,input);
     if(input.fire && g.gun<=1e-8)fire(g);
-    g.timer-=dt;
-    if(g.timer<=0){
-      const plan=g.plan;
-      rock(g,{type:plan.rockMix[g.rockIndex++%plan.rockMix.length]});
-      const gap=plan.rockPace.find(([until])=>g.t<until)[1];
-      g.timer=gap+random(g)*.42;
+    if(!g.boss){
+      g.timer-=dt;
+      if(g.timer<=0){
+        const plan=g.plan;
+        rock(g,{type:plan.rockMix[g.rockIndex++%plan.rockMix.length]});
+        const gap=plan.rockPace.find(([until])=>g.t<until)[1];
+        g.timer=gap+random(g)*.42;
+      }
+      if(g.t>=g.nextEnemy && !g.enemy){fighter(g);g.nextEnemy=g.t+25;}
+      const wave=g.plan.wings[g.wingIndex];
+      if(wave&&g.t>=wave[0]){fighter(g,wave[1],wave[2]);g.wingIndex++;}
     }
-    if(g.t>=g.nextEnemy && !g.enemy){fighter(g);g.nextEnemy=g.t+25;}
-    const wave=g.plan.wings[g.wingIndex];
-    if(wave&&g.t>=wave[0]){fighter(g,wave[1],wave[2]);g.wingIndex++;}
     for(const o of g.entities){
       if(o.dead)continue;
       o.px=o.x;o.py=o.y;o.pz=o.z;o.glow=Math.max(0,(o.glow||0)-dt);
+      if(o.kind==='serpent'){moveSerpent(g,o,dt);continue;}
       if(o.kind==='fighter'){moveFighter(g,o,dt);continue;}
       o.z-=g.speed*dt;o.x+=o.vx*dt;o.y+=o.vy*dt;o.angle+=o.spin*dt;
       if(o.pz>CFG.canopyZ && o.z<=CFG.canopyZ){
@@ -326,13 +390,13 @@
       }
       if(o.z< -14)o.dead=true;
     }
-    updateOrdnance(g,dt);updatePickups(g,dt);
+    updateOrdnance(g,dt);updatePickups(g,dt);moveFireballs(g,dt);
     if(g.enemy?.dead)g.enemy=null;
     g.entities=g.entities.filter(o=>!o.dead);
     for(const p of g.effects){p.z-=CFG.speed*.72*dt;p.age+=dt;}
     g.effects=g.effects.filter(p=>p.age<.44 && p.z>2);
     if(g.hull<=0)g.phase='lost';
-    else if(CFG.duration-g.t<1e-7){g.t=CFG.duration;g.phase='won';}
+    else if(CFG.duration-g.t<1e-7&&(!g.boss||g.boss.dead)){g.t=CFG.duration;g.phase='won';}
   }
-  root.LaserSim={CFG,SHIPS,WINGS,ROCKS,ROCK_MIX,ARMORY,SECTORS,sectorPlan,create,step,rock,clamp,isPursuing};
+  root.LaserSim={CFG,SHIPS,WINGS,ROCKS,ROCK_MIX,ARMORY,SECTORS,SERPENTS,sectorPlan,create,step,rock,clamp,isPursuing};
 })(typeof module==='object'?module.exports:globalThis);

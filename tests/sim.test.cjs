@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {LaserSim:{CFG,SHIPS,WINGS,ROCKS,ROCK_MIX,ARMORY,create,rock,step,isPursuing}}=require('../src/sim.js');
+const {LaserSim:{CFG,SHIPS,WINGS,ROCKS,ROCK_MIX,ARMORY,create,rock,step,isPursuing,SERPENTS}}=require('../src/sim.js');
 function run(g,seconds,input={}){for(let i=0;i<Math.round(seconds/CFG.step);i++)step(g,input);}
 test('replays are deterministic, including generated rock shapes',()=>{
   const a=create(123),b=create(123);
@@ -345,7 +345,9 @@ test('a missile finds another forward alien if its first target disappears',()=>
 test('sector plans preserve the first run and cycle through two different openings',()=>{
   const legacy=create(2038),outer=create(2038,1),ice=create(2038,2),iron=create(2038,3),loop=create(2038,4);
   assert.deepEqual(legacy,outer);
-  assert.deepEqual(loop,outer);
+  assert.equal(loop.plan,outer.plan);
+  assert.deepEqual(loop.entities,outer.entities);
+  assert.equal(loop.serpentSpec,SERPENTS[4]);
   assert.deepEqual([outer.plan.name,ice.plan.name,iron.plan.name],['Outer Belt','Glacier Run','Iron Wake']);
   assert.deepEqual([outer,ice,iron].map(g=>g.entities[0].type),['stone','ice','iron']);
   run(iron,4.8);
@@ -361,7 +363,7 @@ test('Glacier Run launches paired saucers while Iron Wake saves its heavies for 
       for(const o of g.entities){
         if(before.has(o))continue;
         if(o.kind==='rock')rocks.push(o.type);
-        else if(o.model!=='hunter')wings.push([Math.round(past),o.model,o.side]);
+        else if(o.kind==='fighter'&&o.model!=='hunter')wings.push([Math.round(past),o.model,o.side]);
       }
       // Observe the full spawn schedule independent of whether this idle pilot survives.
       g.hull=CFG.hull;if(g.phase==='lost')g.phase='playing';
@@ -376,15 +378,86 @@ test('Glacier Run launches paired saucers while Iron Wake saves its heavies for 
   assert.ok(iron.rocks.length<ice.rocks.length*.65);
 });
 
-test('a fixed input trace can clear each new sector at the original 90-second boundary',()=>{
-  for(const sector of [2,3]){
-    const g=create(2038,sector);
-    for(let i=0;i<5400&&g.phase==='playing';i++){
-      const t=i*CFG.step,pursued=g.entities.some(isPursuing);
-      step(g,{x:t<1?0:Math.cos(t*.86+1),y:t<1?0:Math.sin(t*1.06),fire:true,brake:pursued&&t%4.5<.85});
-    }
-    assert.equal(g.phase,'won',g.plan.name);
+function flyField(sector){
+  const g=create(2038,sector);
+  for(let i=0;i<5400&&g.phase==='playing';i++){
+    const t=i*CFG.step,pursued=g.entities.some(isPursuing);
+    step(g,{x:t<1?0:Math.cos(t*.86+1),y:t<1?0:Math.sin(t*1.06),fire:true,brake:pursued&&t%4.5<.85});
+  }
+  return g;
+}
+function enterBoss(sector){
+  const g=create(2038,sector);
+  g.t=CFG.duration-CFG.step;
+  step(g,{});
+  return g;
+}
+test('a fixed input trace reaches the 90-second boundary in all four sectors',()=>{
+  for(const sector of [1,2,3,4]){
+    const g=flyField(sector),spec=SERPENTS[sector];
+    assert.equal(g.phase,spec?'playing':'won',g.plan.name);
     assert.equal(g.t,90);
     assert.ok(g.hull>0&&g.score>0);
+    assert.equal(g.boss?.spec,spec);
+    if(spec)assert.deepEqual(g.entities,[g.boss]);
+  }
+});
+test('the two variants swirl and the returning serpent has distinct color, more HP and a quicker volley',()=>{
+  const a=enterBoss(2),b=enterBoss(4);
+  assert.notEqual(a.boss.spec.color,b.boss.spec.color);
+  assert.ok(a.boss.hp<b.boss.hp);
+  const startX=a.boss.x;
+  run(a,1);run(b,1);
+  assert.ok(Math.abs(a.boss.x-startX)>20);
+  assert.equal(a.boss.body.length,14);
+  run(a,2.15);run(b,2.15);
+  assert.equal(a.fireballs.length,1);
+  assert.equal(b.fireballs.length,1);
+  run(a,2.75);run(b,2.75);
+  assert.equal(a.fireballs.length,0);
+  assert.equal(b.fireballs.length,1);
+  assert.equal(a.phase,'playing');
+  assert.equal(b.phase,'playing');
+});
+test('the jaw telegraph precedes a slow fireball which hits a still pilot but misses a strafe',()=>{
+  const hit=enterBoss(2),dodge=enterBoss(2);
+  run(hit,2.75);run(dodge,2.75);
+  assert.ok(hit.boss.warning>0&&hit.fireballs.length===0);
+  run(hit,.4);run(dodge,.4);
+  const z=hit.fireballs[0].z;
+  run(hit,1);run(dodge,1,{x:1});
+  assert.ok(Math.abs(z-hit.fireballs[0].z-58)<1e-6);
+  assert.equal(hit.hull,100);
+  run(hit,1.5);run(dodge,1.5);
+  assert.equal(hit.hull,100-SERPENTS[2].damage);
+  assert.equal(dodge.hull,100);
+});
+test('hull loss during a boss still ends the mission',()=>{
+  const g=enterBoss(4);
+  g.hull=SERPENTS[4].damage;
+  run(g,6);
+  assert.equal(g.phase,'lost');
+});
+test('a missile connects with the head and carries over starting from remaining ammo',()=>{
+  const g=enterBoss(2);
+  g.ammo.missile=1;
+  step(g,{missile:true});
+  assert.equal(g.ordnance[0].target,g.boss);
+  run(g,.63);
+  assert.equal(g.ammo.missile,0);
+  assert.equal(g.boss.hp,SERPENTS[2].hp-ARMORY.missileDamage);
+});
+test('both sectors can be cleared with only regular fire and normal steering after the clock stops',()=>{
+  for(const sector of [2,4]){
+    const g=flyField(sector);
+    const score=g.score;
+    const steer=delta=>Math.max(-1,Math.min(1,delta/8));
+    for(let i=0;i<1800&&g.phase==='playing';i++){
+      step(g,{x:steer(g.boss.x-g.x),y:steer(g.boss.y-g.y),fire:true});
+    }
+    assert.equal(g.phase,'won',g.boss.spec.name);
+    assert.equal(g.score,score+g.boss.spec.points);
+    assert.equal(g.boss.hp,0);
+    assert.equal(g.fireballs.length,0);
   }
 });

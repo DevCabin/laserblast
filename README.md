@@ -31,7 +31,7 @@ Boost makes you close on asteroids faster and puts some distance on a pursuing f
 - **02 · Glacier Run:** Quick patches of breakable ice leave clouds of shards. Two pairs of saucers approach from alternating sides.
 - **03 · Iron Wake:** Fewer rocks, more four-hit iron. Pick a dodge lane early and save a missile for the heavy ships late in the sector.
 
-The three routes repeat if you keep surviving. The timer stays at 90 seconds, and the music plays through sector clears.
+The three routes repeat if you keep surviving. The asteroid field runs for 90 seconds, and the music plays through sector clears. Sectors **02** and **04** don't clear until you beat their Space Serpent. Aim for the head and strafe when its jaws glow. The jade serpent fires slow orange fireballs; the ember serpent takes more hits, swirls faster, and fires more often. Save missiles from the field for a head start.
 
 ## Special weapons and pickups
 

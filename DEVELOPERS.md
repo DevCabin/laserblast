@@ -22,7 +22,7 @@ Visit `http://localhost:8901`. On Windows, `py -m http.server 8901` also works i
 | Shoot a rock | `src/sim.js`: `step()`, `fire()` | The simulation checks the forward ray against objects in world coordinates. The nearest eligible object takes the hit. The rock type decides how many fragments, if any, the hit creates. |
 | Watch the fighter pass | `src/sim.js`: `moveFighter()`; `src/render.js`: `aft()` | At negative depth the fighter has passed you. The aft display reads the same entity, not a second simulated enemy. Brake slows the player so an active pursuer overshoots into the forward view. It then flies away from the center, giving you a short shooting window. |
 | Use or collect special ammo | `src/main.js`: `specialUI()`, `frame()`; `src/sim.js`: `launchOrdnance()`, `updateOrdnance()`, `updatePickups()` | A key press or button tap queues one use. The simulation spends ammo, decides hits and deposits crates. The browser only shows counts and cues. |
-| See the result | `src/main.js`: `finish()` | Out of hull loses; surviving 90 seconds clears the sector and unlocks Next Sector. The next sector starts a fresh field with the usual hull, ammo and scoring rules. Best score and separate music/SFX preferences persist in this browser only. |
+| See the result | `src/main.js`: `finish()` | Out of hull loses; surviving 90 seconds clears ordinary sectors; Sectors 2 and 4 require the boss defeat before Next Sector unlocks. The next sector starts a fresh field with the usual hull, ammo and scoring rules. Best score and separate music/SFX preferences persist in this browser only. |
 
 ### Why the rock grows
 
@@ -52,7 +52,9 @@ In `step()`, the spawn timer starts with a grace period, and new spawn gaps get 
 
 1. **Title and restart:** `start()` in `src/main.js` resets the visible sector number and calls `LaserSim.create(seed)`, which defaults to Outer Belt.
 2. **Next Sector:** `nextSector()` increments the number and calls `create(undefined, sector)`. The simulation selects a read-only plan using `sectorPlan()`. The title and clear-screen hint come from that same plan. The soundtrack stays on the same audio element and isn't reset.
-3. **During flight:** `SECTORS` in `src/sim.js` defines the opening rock, mineral order, intervals for each stretch, and enemy wing timestamps. `step()` reads `state.plan` for spawns but still uses `rock()` and `moveFighter()` for collisions and pursuit. All sectors last 90 seconds. After Iron Wake, the route list cycles back to Outer Belt.
+3. **During flight:** `SECTORS` in `src/sim.js` defines the opening rock, mineral order, intervals for each stretch, and enemy wing timestamps. `step()` reads `state.plan` for spawns but still uses `rock()` and `moveFighter()` for collisions and pursuit. The field lasts 90 seconds per sector; absolute sectors 2 and 4 add a boss after the timer, not on subsequent loops. After Iron Wake, the route list cycles back to Outer Belt.
+
+**Boss stage:** `SERPENTS` stores variant stats. `startSerpent()` ends regular spawns and clears the field without resetting hull or ammo. `serpentPose()` lays out the visible body and its shared head hitbox. Fireballs take a snapshot of the player's lane at launch, then cross the canopy plane; they don't follow the player. `render.js` draws the charging jaws and boss health, while `main.js` routes the two added cues through the existing SFX switch.
 
 To try a tuning change, adjust one Glacier Run saucer timestamp and run the simulation tests. The rock interval rows use an exclusive end time, so keep the last phase past 90 seconds. Don't change `ROCKS` or `SHIPS` just to tune one route, since those values affect every sector.
 

@@ -164,3 +164,19 @@ test('aft range cues use depth, warn once per hull, and reset for a new run',()=
   fresh.entities=[next];
   assert.equal(draw(fresh).cue.alert,true);
 });
+
+test('boss overlay shows the variant and replaces the zero-second timer',()=>{
+  const draw=cockpitTrace();
+  for(const sector of [2,4]){
+    const state=LaserSim.create(2038,sector);
+    state.t=LaserSim.CFG.duration-LaserSim.CFG.step;
+    LaserSim.step(state,{});
+    const ui=draw(state);
+    assert.ok(ui.labels.includes(state.boss.spec.name));
+    assert.ok(ui.labels.includes('AIM FOR THE HEAD'));
+    assert.ok(ui.labels.some(label=>label.endsWith(' /  BOSS')));
+    assert.ok(ui.fills.includes(state.boss.spec.color));
+    for(let i=0;i<164;i++)LaserSim.step(state,{});
+    assert.ok(draw(state).labels.includes('FIREBALL INCOMING'));
+  }
+});
